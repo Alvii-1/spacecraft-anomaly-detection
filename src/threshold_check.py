@@ -136,8 +136,5 @@ def main():
     print("R:", R_score)
     print("F1:", F1_score)
 
-
-
-
 if __name__ == "__main__":
     main()
