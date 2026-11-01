@@ -1,17 +1,25 @@
 import numpy as np
 import os
+import pandas as pd
 from telemanom_errors import Errors
 from types import SimpleNamespace
 from windows import make_windows
 
 
-def verify_true_preds():
+def verify_true_preds(chan_id):
 
     # To ensure the y_hat and the test lengths match up via
     # the previously made make_windows function
 
-    _, y_test = make_windows(np.load("data/test/M-6.npy")) 
-    y_hat = np.load("data/hundman_ref/y_hat/M-6.npy")
+    data_src_str = "data/test/" + chan_id
+    hund_ref_str = "data/hundman_ref/y_hat/" + chan_id
+
+    # old used during single channel testing
+    # _, y_test = make_windows(np.load("data/test/M-6.npy")) 
+    # y_hat = np.load("data/hundman_ref/y_hat/M-6.npy")
+
+    _, y_test = make_windows(np.load(data_src_str)) 
+    y_hat = np.load(hund_ref_str)
 
     # 2017 = 2017 = 2277 - 260 (lookback + pred) so we're good
     # the predictions and the windows align
@@ -19,7 +27,7 @@ def verify_true_preds():
 
     return y_hat, y_test
 
-def build_errors_inputs(y_hat, y_test):
+def build_errors_inputs(y_hat, y_test, chan_id):
 
     # here we copy Hundmans config.yaml values while
     # we try to reproduce his result
@@ -34,18 +42,17 @@ def build_errors_inputs(y_hat, y_test):
     )
 
     chan = SimpleNamespace(
-        id = "M-1",
+        id = chan_id,
         y_test = y_test,
         y_hat = y_hat
     )
 
     return config, chan
 
-def main():
 
-    # get y_hat and y_test and config and chan for connecting to Errors
-    y_hat, y_test = verify_true_preds()
-    config, chan = build_errors_inputs(y_hat, y_test)
+def run_channel(config, chan):
+    # minimal threshold logic for reproducing Hundman's ranges
+    # of true positive anomalies on one single data channel (M-1, or M-6)
 
     # creating a sub directory to store cross referenced checks to Hundmans errors
     # smoothed errors because we want a moving avg of errors
@@ -62,8 +69,42 @@ def main():
     # [] means nothing flagged like on M-1, for M-6 i see (1815, 2038) overlapping
     # the label [1850, 2030], for 1 true positive detection in 1 range
     print(errors.E_seq)
+    return errors.E_seq
 
-    
+
+
+def score(detected, labels):
+
+    pass
+
+
+def main():
+
+    channels = []
+
+    anoms_csv = pd.read_csv("data/labeled_anomalies.csv")
+    msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
+
+    print(msl)
+
+
+
+    tot_tp = 0
+    tot_fn = 0
+    tot_fp = 0
+
+    for chan_id in channels:
+
+        y_hat, y_test = verify_true_preds(chan_id)
+        config, chan = build_errors_inputs(y_hat, y_test, chan_id)
+        detected = run_channel(config, chan)
+        tp, fp, fn = score(detected, labels)
+
+        tot_tp += tp
+        tot_fp += fp
+        tot_fn += fn
+
+
 
 
 if __name__ == "__main__":
