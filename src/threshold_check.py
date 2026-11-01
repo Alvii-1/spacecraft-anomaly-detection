@@ -1,5 +1,6 @@
 import numpy as np
 import os
+import ast
 import pandas as pd
 from telemanom_errors import Errors
 from types import SimpleNamespace
@@ -11,8 +12,8 @@ def verify_true_preds(chan_id):
     # To ensure the y_hat and the test lengths match up via
     # the previously made make_windows function
 
-    data_src_str = "data/test/" + chan_id
-    hund_ref_str = "data/hundman_ref/y_hat/" + chan_id
+    data_src_str = "data/test/" + chan_id + ".npy"
+    hund_ref_str = "data/hundman_ref/y_hat/" + chan_id + ".npy"
 
     # old used during single channel testing
     # _, y_test = make_windows(np.load("data/test/M-6.npy")) 
@@ -23,7 +24,7 @@ def verify_true_preds(chan_id):
 
     # 2017 = 2017 = 2277 - 260 (lookback + pred) so we're good
     # the predictions and the windows align
-    print(len(y_hat), len(y_test))
+    # print(len(y_hat), len(y_test))
 
     return y_hat, y_test
 
@@ -68,27 +69,40 @@ def run_channel(config, chan):
     # print the detected range that contains anomalies (start, end)
     # [] means nothing flagged like on M-1, for M-6 i see (1815, 2038) overlapping
     # the label [1850, 2030], for 1 true positive detection in 1 range
-    print(errors.E_seq)
+    # print("Error Range:", errors.E_seq)
     return errors.E_seq
 
 
 
 def score(detected, labels):
 
-    pass
+    found = set() # use a set for true positives in case 2 ranges overlap same label
+    fp = 0       
+
+    for s, e in detected:
+        hit = False
+        for i, (a, b) in enumerate(labels):
+            if s <= b and a <= e:
+                found.add(i)
+                hit = True
+        if not hit:
+            fp += 1
+
+    tp = len(found)
+    fn = len(labels) - tp # only ever 0 or 1
+
+    return tp, fp, fn
 
 
 def main():
 
-    channels = []
-
+    # get the channel IDs all into one list
     anoms_csv = pd.read_csv("data/labeled_anomalies.csv")
     msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
+    channels = msl["chan_id"].tolist()
+    # print(len(channels)) # correctly 27 for all MSL channel id's
 
-    print(msl)
-
-
-
+    # keep a running total of true positives, false negatives & false positives
     tot_tp = 0
     tot_fn = 0
     tot_fp = 0
@@ -98,11 +112,29 @@ def main():
         y_hat, y_test = verify_true_preds(chan_id)
         config, chan = build_errors_inputs(y_hat, y_test, chan_id)
         detected = run_channel(config, chan)
-        tp, fp, fn = score(detected, labels)
+
+        row = msl[msl["chan_id"] == chan_id].iloc[0]       
+        labels = ast.literal_eval(row["anomaly_sequences"]) # what NASA labeled real
+
+        #print(detected, labels)
+
+        tp, fp, fn = score(detected, labels) # score predicted against actual
 
         tot_tp += tp
         tot_fp += fp
         tot_fn += fn
+
+    print("\nTrue Positives:", tot_tp)
+    print("False Positives:", tot_fp)
+    print("False Negatives:", tot_fn)
+
+    P_score = tot_tp / (tot_tp + tot_fp)
+    R_score = tot_tp / (tot_tp + tot_fn)
+    F1_score = 2 * P_score * R_score / (P_score + R_score)
+
+    print("\nP:", P_score)
+    print("R:", R_score)
+    print("F1:", F1_score)
 
 
 
