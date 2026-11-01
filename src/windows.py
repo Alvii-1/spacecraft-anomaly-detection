@@ -5,9 +5,9 @@ def make_windows(arr, l_s = 250, n_pred = 10):
     # We are essentially reusing Hundman's version to keep the window at 250
     # for the look-back size and building off of that
 
-    # TODO: build list of iwndows (same loop as shape_data)
-    # TODO: X = pas part, all 55 features
-    # TODO: y = future part, column 0 only
+    # build list of iwndows (same loop as shape_data)
+    # X = pas part, all 55 features
+    # y = future part, column 0 only
 
     data = []
     for i in range(len(arr) - l_s - n_pred):
