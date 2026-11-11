@@ -4,6 +4,7 @@ import numpy as np
 import ast
 from windows import make_windows
 from threshold_check import build_errors_inputs, run_channel, score
+from quant import quantize_int8, dequantize
 
 # keep the overall data window X and the last w steps 
 def to_features(X, w):
@@ -36,7 +37,7 @@ def fit_ridge(F, y, lam):
 
     return res
 
-def run_ridge_channels(chan_id, w=50):
+def run_ridge_channels(chan_id, w=30):
 
     data_te = "data/test/" + chan_id + ".npy"
     data_tr = "data/train/" + chan_id + ".npy"
@@ -79,7 +80,12 @@ def run_ridge_channels(chan_id, w=50):
     wts = fit_ridge(F_tr, y1, lam_best)
     y_hat = F_te @ wts
 
-    return y_hat, y_te, lam_best, mse_best, mse_pers
+    # --------------- int8 : quantize all weights except the final entry (bias) --------------- #
+    q, s = quantize_int8(wts[:-1])
+    wts_q = np.append(dequantize(q, s), wts[-1])
+    y_hat_q = F_te @ wts_q
+
+    return y_hat, y_hat_q, y_te, lam_best, mse_best, mse_pers, wts, q, s
 
 def main():
     m1_train_data = np.load("data/train/M-1.npy")
@@ -163,6 +169,14 @@ def main():
     while it reported it was better the F1 showed it was not really a better detector
     '''
 
+    # y_hat, y_hat_q, y_te, lam, mse_b, mse_p, wts, q, s = run_ridge_channels("M-1", w=30)
+    # print("s:", s)
+    # print("max err <= s/2:", np.max(np.abs(wts[:-1] - dequantize(q, s))) <= s / 2)
+    # print("frac zero:", np.mean(q == 0))
+    # print("MSE fp32:", np.mean((y_hat   - y_te[:, 0])**2))
+    # print("MSE int8:", np.mean((y_hat_q - y_te[:, 0])**2))
+    # print("telemetry nonzero:", np.count_nonzero(q[::55]), "of 30")
+
     # --------------- # --------------- #
     # now do the linear run across all 27 channels 
 
@@ -177,11 +191,17 @@ def main():
     tot_fn = 0
     tot_fp = 0
 
+    totq_tp = 0
+    totq_fn = 0
+    totq_fp = 0
+
     for chan_id in channels:
 
-        y_hat, y_test, lam_best, mse_best, mse_pers = run_ridge_channels(chan_id)
+        y_hat, y_hat_q, y_test, lam_best, mse_best, mse_pers, wts, q, s = run_ridge_channels(chan_id, w=30)
+        
+        
         config, chan = build_errors_inputs(y_hat, y_test, chan_id)
-        detected = run_channel(config, chan, "ridge_w50")
+        detected = run_channel(config, chan, "ridge_w30")
 
         row = msl[msl["chan_id"] == chan_id].iloc[0]       
         labels = ast.literal_eval(row["anomaly_sequences"]) # what NASA labeled real
@@ -191,6 +211,19 @@ def main():
         tot_tp += tp
         tot_fp += fp
         tot_fn += fn
+
+        config, chan = build_errors_inputs(y_hat_q, y_test, chan_id)
+        detected = run_channel(config, chan, "ridge_w30_int8")
+
+        tpq, fpq, fnq = score(detected, labels) # score predicted against actual
+        print(chan_id, "int8", f"zero={np.mean(q == 0):.2f}", tpq, fpq, fnq)
+        totq_tp += tpq
+        totq_fp += fpq
+        totq_fn += fnq
+
+    mem_fp32 = wts.astype(np.float32).nbytes
+    mem_int8 = q.nbytes + 4 + 4        # int8 weights + float32 bias + float32 scale
+    print("mem fp32:", mem_fp32, "int8:", mem_int8)
 
 
     print("\nTrue Positives:", tot_tp)
@@ -204,6 +237,18 @@ def main():
     print("\nP:", P_score)
     print("R:", R_score)
     print("F1:", F1_score)
+
+    print("\nTrue Positives INT8:", totq_tp)
+    print("False Positives INT8:", totq_fp)
+    print("False Negatives INT8:", totq_fn)
+
+    P_score = totq_tp / (totq_tp + totq_fp)
+    R_score = totq_tp / (totq_tp + totq_fn)
+    F1_score = 2 * P_score * R_score / (P_score + R_score)
+
+    print("\nP INT8:", P_score)
+    print("R INT8:", R_score)
+    print("F1 INT8:", F1_score)
 
 
 
