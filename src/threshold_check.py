@@ -51,7 +51,7 @@ def build_errors_inputs(y_hat, y_test, chan_id):
     return config, chan
 
 
-def run_channel(config, chan):
+def run_channel(config, chan, run_id="hundman_check"):
     # minimal threshold logic for reproducing Hundman's ranges
     # of true positive anomalies on one single data channel (M-1, or M-6)
 
