@@ -36,7 +36,7 @@ def fit_ridge(F, y, lam):
 
     return res
 
-def run_ridge_channels(chan_id, w=30):
+def run_ridge_channels(chan_id, w=50):
 
     data_te = "data/test/" + chan_id + ".npy"
     data_tr = "data/train/" + chan_id + ".npy"
@@ -49,12 +49,8 @@ def run_ridge_channels(chan_id, w=30):
     F_tr = to_features(X_tr, w)
     F_te = to_features(X_te, w)
 
-    # ask instead the ridge to predict change from current so fallback is safer (no change)
-    # more true to persistence
-    col = (w - 1) * 55
-
     # then add splits to choose lambda for shrinking weights correctly
-    y1 = y_tr[:, 0] - F_tr[:, col]         # target
+    y1 = y_tr[:, 0]         # target
     N = F_tr.shape[0]       # total train windows
     n_val = round(0.2 * N)  # validation rows
     val_start = N - n_val   # slice to take out of target and flat train data
@@ -64,8 +60,8 @@ def run_ridge_channels(chan_id, w=30):
     F_val = F_tr[val_start:]
 
     # persistent baseline: next = last
-    # y_pers = F_val[:, (w - 1) * 55]
-    mse_pers = np.mean((y_val)**2)
+    y_pers = F_val[:, (w - 1) * 55]
+    mse_pers = np.mean((y_pers - y_val)**2)
 
     # get the possible lambdas in a list
     mses = []
@@ -81,7 +77,7 @@ def run_ridge_channels(chan_id, w=30):
     lam_best = lambdas[best]
     mse_best = mses[best]
     wts = fit_ridge(F_tr, y1, lam_best)
-    y_hat = F_te @ wts + F_te[:, col]
+    y_hat = F_te @ wts
 
     return y_hat, y_te, lam_best, mse_best, mse_pers
 
@@ -185,7 +181,7 @@ def main():
 
         y_hat, y_test, lam_best, mse_best, mse_pers = run_ridge_channels(chan_id)
         config, chan = build_errors_inputs(y_hat, y_test, chan_id)
-        detected = run_channel(config, chan, "ridge_w30_delta")
+        detected = run_channel(config, chan, "ridge_w50")
 
         row = msl[msl["chan_id"] == chan_id].iloc[0]       
         labels = ast.literal_eval(row["anomaly_sequences"]) # what NASA labeled real
