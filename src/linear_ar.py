@@ -254,7 +254,7 @@ def main():
     totq_fn = 0
     totq_fp = 0
 
-    prev_steps = 50
+    prev_steps = 30
 
     for chan_id in channels:
 
