@@ -10,28 +10,25 @@ from quant import quantize_int8, dequantize
 
 def to_features(windowed_data, prev_steps):
     '''
-    Parameters ----------
+    Parameters # ---------- #
     windowed_data:  The data after calling make_windows() on it. It appears in the form
                     (windows, rows/win, cols/row), for M-1 test, (2017, 250, 55)
     prev_steps:     The designated look-back window for the regression
 
+    Function # ---------- #
+    The goal of this function is to just flatten the data from 3D to 2D and append a 
+    bias term to the end. This sets up the data for the linear ridge model.
 
-    (1) The data enters with the shape of (example test M-1.npy) {2017, 250, 55} for
-    the number of windows (2017), rows per window (250), and cols per row (55)
+    (1) Adjust the data look-back window from 250 to prev_steps (2017, prev_steps, 55)
+    (2) Flatten the data from (wins, rows/win, cols/row) to (wins, rows*cols) because the
+        linear model requires a 2D input for the predictions, y = row * weights
+        on M-1 test, this becomes (2017, prev_steps * 55)
+    (3) Append a column of 1s to the end of the data. When this term is multiplied by a 
+        weight, the weight becomes the bias term. Shape of data is at the end 
+        (windows, prev_steps * cols + 1) in terms of size (on M-1 test, 2017, 1651)
 
-    -> Using a look-back window of 250 rows per window would create too many weights, 
-    so the number of weights is limited by limiting the look-back window to 30 or 50
-    depending on the run. This cuts weights from 13,750 to 1651 (prev_steps=30) which
-    is close to the number of training windows at 80%, ridge handles the excess
-
-    (2) After the look-back window is decreased, the 3D data of (windows, rows, cols) is 
-    flattened to a 2D row of (windows, rows * cols) because the linear model needs
-    a single row of data for the predictions y = row * weights or y = x * w
-
-    (3) At the end, a column of 1s is added to the data at the end, when
-    this term is multiplied by a weight, it results in the weight becoming the bias. In
-    the end, the shape of the data is (windows, prev_steps * cols + 1), on M-1 test,
-    this becomes (2017, 1651). Windows is effectively the new row count going fwd.
+    Returns # ---------- #
+    bias_adjusted_data: the final outcome of the sequence 1-3 above
     '''
     
     limit_data        = windowed_data[:, -prev_steps:, :]                         # 1
@@ -42,14 +39,14 @@ def to_features(windowed_data, prev_steps):
 
 def fit_ridge(feats_mat, truths, lam):
     '''
-    Parameters ----------
+    Parameters # ---------- #
     feats_mat: Features, shape (rows, prev_steps * 55 + 1) output of to_features()
                Rows = 1559 (fit split) or 1949 (all train 2209 - 250 - 10) on M-1           
     truths:    True next telemetry value per row of feats_mat, shape (rows,)
     lam:       The current penalty strength for bigger weights
                0 = plain least squares, bigger = smaller weights enforced, bias not penalized
 
-    Explanation ----------
+    Function # ---------- #
     We want to solve for the weights that best fit the data at a fixed lambda, where the 
     lambda penzlizes the large weights
     
@@ -59,7 +56,7 @@ def fit_ridge(feats_mat, truths, lam):
     (4) Transpose F, multiply by the true targets y
     (5) Solve the system of equations created by (3) and (4) as the result weights
 
-    Returns ----------
+    Returns # ---------- #
     weights: shape of (prev_steps * 55 + 1,) last entry is the bias
     '''
 
