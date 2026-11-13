@@ -10,6 +10,12 @@ from quant import quantize_int8, dequantize
 
 def to_features(windowed_data, prev_steps):
     '''
+    Parameters ----------
+    windowed_data:  The data after calling make_windows() on it. It appears in the form
+                    (windows, rows/win, cols/row), for M-1 test, (2017, 250, 55)
+    prev_steps:     The designated look-back window for the regression
+
+
     (1) The data enters with the shape of (example test M-1.npy) {2017, 250, 55} for
     the number of windows (2017), rows per window (250), and cols per row (55)
 
