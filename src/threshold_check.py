@@ -57,7 +57,6 @@ def run_channel(config, chan, run_id="hundman_check"):
 
     # creating a sub directory to store cross referenced checks to Hundmans errors
     # smoothed errors because we want a moving avg of errors
-    run_id = "hundman_check"
     os.makedirs(f"data/{run_id}/smoothed_errors", exist_ok=True)
 
     # set up the judge and compute the errors for the entire test set
