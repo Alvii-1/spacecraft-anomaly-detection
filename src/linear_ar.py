@@ -71,18 +71,82 @@ def fit_ridge(feats_mat, truths, lam):
 
     return weights
 
-def run_ridge_channels(chan_id, w=30):
+def load_channel(chan_id, prev_steps):
+    '''
+    Parameters # ---------- #
+    chan_id:    The current channel ID of the data channel being run (e.g. "M-1")
+    prev_steps: The current look-back window, num of most recent steps per window (30/50)
 
-    data_te = "data/test/"  + chan_id + ".npy"
+    Function: # ---------- #
+    Just loads the data from the chan_id, creates the windows with to_windows(), and 
+    then flattens using to_features()
+    (1) Get the file path strings for each train/test set of the channel ID
+    (2) Make windows based on the test and train data sets after loading via numpy
+    (3) Call to_features() to flatten the data to its 2D representation
+
+    Returns: # ---------- #
+    test/train data sets and true values to compare against later
+    '''
+    data_te = "data/test/"  + chan_id + ".npy"                # (1)
     data_tr = "data/train/" + chan_id + ".npy"
     
-    # using main's model for M-1, first verify the iwndow starts
-    X_tr, y_tr = make_windows(np.load(data_tr))
-    X_te, y_te = make_windows(np.load(data_te))
+    train_set, train_truths = make_windows(np.load(data_tr))  # (2)
+    test_set,  test_truths  = make_windows(np.load(data_te))
 
-    # then flatten the shape with to_features
-    F_tr = to_features(X_tr, w)
-    F_te = to_features(X_te, w)
+    train_feats = to_features(train_set, prev_steps)          # (3)
+    test_feats  = to_features(test_set,  prev_steps)
+
+    return train_feats, test_feats, train_truths, test_truths
+
+def split_train(features, target, val_frac = 0.2):
+    '''
+    Parameters # ---------- #
+    features: 2D feature matrix of a data set           (N, 1651) on M-1
+    target:   Ground truth values for each row of data  (N,)
+
+    Function # ---------- #
+    The goal here is to split the training feature matrix and its associated ground
+    truths by time, 80% to fit weights, 20% to validation (choose lambda later). We
+    split by time because the windows overlap so a random split would leak near-copies
+    into the validation set.
+
+    (1) Find the index where the validation set starts (N-round(0.2*N))
+    (2) Conduct the slice using those points on the total training set
+
+    Returns # ---------- #
+    the features set and truths of the validation and training portions
+    fit_feats (1559, 1651), fit_truths (1559,), val_feats (390, 1651), val_truths (390,) on M-1
+    '''
+
+    num_tr_windows = features.shape[0]          # 1 (block)
+    num_val_rows = round(val_frac * num_tr_windows)
+    val_start = num_tr_windows - num_val_rows
+
+    fit_truths = target[:val_start]             # 2 (block)
+    val_truths = target[val_start:]
+    fit_feats  = features[:val_start]
+    val_feats  = features[val_start:]
+
+    return fit_feats, fit_truths, val_feats, val_truths
+
+def run_ridge_channels(chan_id, prev_steps = 30):
+    '''
+    Parameters # ---------- #
+    chan_id:    The current channel ID of the data channel being run (e.g. "M-1")
+    prev_steps: The current look-back window, num of most recent steps per window (30/50)
+
+    Function # ---------- #
+
+
+
+    Returns # ---------- #
+    '''
+
+    tr_feats, te_feats, tr_truths, te_truths = load_channel(chan_id, prev_steps)
+    target = tr_truths[:, 0]
+
+    fit_feats, fit_truths, val_feats, val_truths = split_train(tr_feats, target)
+
 
     # then add splits to choose lambda for shrinking weights correctly
     y1 = y_tr[:, 0]         # target
@@ -95,7 +159,7 @@ def run_ridge_channels(chan_id, w=30):
     F_val = F_tr[val_start:]
 
     # persistent baseline: next = last
-    y_pers = F_val[:, (w - 1) * 55]
+    y_pers = F_val[:, (prev_steps - 1) * 55]
     mse_pers = np.mean((y_pers - y_val)**2)
 
     # get the possible lambdas in a list
@@ -147,6 +211,11 @@ def main():
     y = np.array([2, 4, 6], dtype=float)
     print(fit_ridge(F, y, 0))   # expect [2. 0.]
     print(fit_ridge(F, y, 1))   # expect [1.333 1.333]
+
+
+    F_tr, F_te, y_tr, y_te = load_channel("M-1", 30)
+    print(F_tr.shape, F_te.shape, y_tr.shape, y_te.shape)
+    # expect (1949, 1651) (2017, 1651) (1949, 10) (2017, 10)
 
     # --------------- # --------------- #
     # add splits to choose lambda for shrinking weights correctly
