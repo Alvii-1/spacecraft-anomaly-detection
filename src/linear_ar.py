@@ -176,19 +176,20 @@ def quantize_weights(test_features, weights):
     Function # ---------- #
     Quantizes all of the weights to int8 precision, except for the bias. It
     uses a helper function in quant.py to conduct the quantization/dequantization
-    (1) 
-    (2)
-    (3)
+    (1) Call qautnize_int8 with the weights and get back the int8 versions and the scale that 
+        would convert the quantized weights back to the real weights
+    (2) Rebuild the new weights in the ridge regression with the float bias re-attached
+    (3) Run the prediction again with the now-quantized weights
 
     Returns # ---------- #
     The ground truths from the quantized weights, and the quantized weights
     '''
 
-    q, s = quantize_int8(weights[:-1])
-    weights_quant = np.append(dequantize(q, s), weights[-1])
-    truths_quant  = test_features @ weights_quant
+    int8_weights, scale = quantize_int8(weights[:-1])                       # 1
+    weights_quant = np.append(dequantize(int8_weights, scale), weights[-1]) # 2
+    truths_quant  = test_features @ weights_quant                           # 3
 
-    return truths_quant, weights_quant, q
+    return truths_quant, weights_quant, int8_weights
 
 def run_ridge_channels(chan_id, prev_steps = 30):
     '''
