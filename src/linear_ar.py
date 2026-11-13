@@ -1,41 +1,73 @@
-# This file only handles the linear model
 import pandas as pd
 import numpy as np
 import ast
+
 from windows import make_windows
 from threshold_check import build_errors_inputs, run_channel, score
 from quant import quantize_int8, dequantize
 
-# keep the overall data window X and the last w steps 
-def to_features(X, w):
+# This file handles solely the ridge regression linear model and its quantization testing
 
-    # X.shape is example : (2017, 250, 55)  
-    # need to flatten each window to one row and add a col of ones at end
-    # linear models needs just one flat vect per samp, 1s lets model learn const offset
+def to_features(windowed_data, prev_steps):
+    '''
+    (1) The data enters with the shape of (example test M-1.npy) {2017, 250, 55} for
+    the number of windows (2017), rows per window (250), and cols per row (55)
+
+    -> Using a look-back window of 250 rows per window would create too many weights, 
+    so the number of weights is limited by limiting the look-back window to 30 or 50
+    depending on the run. This cuts weights from 13,750 to 1651 (prev_steps=30) which
+    is close to the number of training windows at 80%, ridge handles the excess
+
+    (2) After the look-back window is decreased, the 3D data of (windows, rows, cols) is 
+    flattened to a 2D row of (windows, rows * cols) because the linear model needs
+    a single row of data for the predictions y = row * weights or y = x * w
+
+    (3) At the end, a column of 1s is added to the data at the end, when
+    this term is multiplied by a weight, it results in the weight becoming the bias. In
+    the end, the shape of the data is (windows, prev_steps * cols + 1), on M-1 test,
+    this becomes (2017, 1651). Windows is effectively the new row count going fwd.
+    '''
     
-    X = X[:, -w:, :]
-    X = X.reshape(X.shape[0], -1)
-    X = np.hstack([X, np.ones((X.shape[0], 1))])
+    limit_data        = windowed_data[:, -prev_steps:, :]                         # 1
+    flat_data         = limit_data.reshape(limit_data.shape[0], -1)               # 2    
+    bias_adjust_data  = np.hstack([flat_data, np.ones((flat_data.shape[0], 1))])  # 3 
 
-    return X
+    return bias_adjust_data
 
-def fit_ridge(F, y, lam):
-    # need to pick weights minimizing prediction error plus a penality on weight size
+def fit_ridge(feats_mat, truths, lam):
     '''
-    F = features (1559, 1651), one row per window
-    y = targets  (1559,) the next telem value
-    w = weights  ) 1651, ) one per (step, feature) plus bias
-    lam = penalty strength 0 is plain least squares, big means all weights pushed to 0
-    I = identity matrix adds lambda to the diagonal of F F
+    Parameters ----------
+    feats_mat: Features, shape (rows, prev_steps * 55 + 1) output of to_features()
+               Rows = 1559 (fit split) or 1949 (all train 2209 - 250 - 10) on M-1           
+    truths:    True next telemetry value per row of feats_mat, shape (rows,)
+    lam:       The current penalty strength for bigger weights
+               0 = plain least squares, bigger = smaller weights enforced, bias not penalized
+
+    Explanation ----------
+    We want to solve for the weights that best fit the data at a fixed lambda, where the 
+    lambda penzlizes the large weights
+    
+    (1) Create the identity matrix of size of the feature matrix's columns^2
+    (2) Set final diagonal entry (-1, -1) to 0 so the bias is not penalized, only weights
+    (3) Transpose F, multiply by F, and add the lambda identity matrix
+    (4) Transpose F, multiply by the true targets y
+    (5) Solve the system of equations created by (3) and (4) as the result weights
+
+    Returns ----------
+    weights: shape of (prev_steps * 55 + 1,) last entry is the bias
     '''
 
-    I = np.eye(F.shape[1])
-    I[-1, -1] = 0
-    A = F.T @ F + lam * I
-    b = F.T @ y
-    res = np.linalg.solve(A,b)
+    # (FTF + lam*Id) @ w = FTy   ->   lhs @ w = rhs
 
-    return res
+    feats_trans = feats_mat.T # get the transpose of F
+
+    id_mat = np.eye(feats_mat.shape[1])          # 1
+    id_mat[-1, -1] = 0                           # 2
+    lhs = feats_trans @ feats_mat + lam * id_mat # 3
+    rhs = feats_trans @ truths                   # 4
+    weights = np.linalg.solve(lhs, rhs)          # 5
+
+    return weights
 
 def run_ridge_channels(chan_id, w=30):
 
@@ -104,8 +136,15 @@ def main():
     F_te = to_features(X_te, 30)
     #print(F_tr.shape)
     #print(F_te.shape)
-    #print(np.array_equal(F_tr[0, :55], X_tr[0, 220, :]))     # should both print True
-    #print(np.array_equal(F_te[0, -56:-1], X_te[0, 249, :]))  # ^
+    print(np.array_equal(F_tr[0, :55], X_tr[0, 220, :]))     # should both print True
+    print(np.array_equal(F_te[0, -56:-1], X_te[0, 249, :]))  # ^
+
+    # --------------- # --------------- #
+    # test to_ridge
+    F = np.array([[1, 1], [2, 1], [3, 1]], dtype=float)
+    y = np.array([2, 4, 6], dtype=float)
+    print(fit_ridge(F, y, 0))   # expect [2. 0.]
+    print(fit_ridge(F, y, 1))   # expect [1.333 1.333]
 
     # --------------- # --------------- #
     # add splits to choose lambda for shrinking weights correctly
@@ -177,78 +216,78 @@ def main():
     # print("MSE int8:", np.mean((y_hat_q - y_te[:, 0])**2))
     # print("telemetry nonzero:", np.count_nonzero(q[::55]), "of 30")
 
-    # --------------- # --------------- #
+    # --------------- # --------------- # ------------------------------------------------------------------
     # now do the linear run across all 27 channels 
 
-    # get the channel IDs all into one list
-    anoms_csv = pd.read_csv("data/labeled_anomalies.csv")
-    msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
-    channels = msl["chan_id"].tolist()
-    # print(len(channels)) # correctly 27 for all MSL channel id's
+    # # get the channel IDs all into one list
+    # anoms_csv = pd.read_csv("data/labeled_anomalies.csv")
+    # msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
+    # channels = msl["chan_id"].tolist()
+    # # print(len(channels)) # correctly 27 for all MSL channel id's
 
-    # keep a running total of true positives, false negatives & false positives
-    tot_tp = 0
-    tot_fn = 0
-    tot_fp = 0
+    # # keep a running total of true positives, false negatives & false positives
+    # tot_tp = 0
+    # tot_fn = 0
+    # tot_fp = 0
 
-    totq_tp = 0
-    totq_fn = 0
-    totq_fp = 0
+    # totq_tp = 0
+    # totq_fn = 0
+    # totq_fp = 0
 
-    for chan_id in channels:
+    # for chan_id in channels:
 
-        y_hat, y_hat_q, y_test, lam_best, mse_best, mse_pers, wts, q, s = run_ridge_channels(chan_id, w=30)
+    #     y_hat, y_hat_q, y_test, lam_best, mse_best, mse_pers, wts, q, s = run_ridge_channels(chan_id, w=30)
         
         
-        config, chan = build_errors_inputs(y_hat, y_test, chan_id)
-        detected = run_channel(config, chan, "ridge_w30")
+    #     config, chan = build_errors_inputs(y_hat, y_test, chan_id)
+    #     detected = run_channel(config, chan, "ridge_w30")
 
-        row = msl[msl["chan_id"] == chan_id].iloc[0]       
-        labels = ast.literal_eval(row["anomaly_sequences"]) # what NASA labeled real
+    #     row = msl[msl["chan_id"] == chan_id].iloc[0]       
+    #     labels = ast.literal_eval(row["anomaly_sequences"]) # what NASA labeled real
 
-        tp, fp, fn = score(detected, labels) # score predicted against actual
-        print(chan_id, lam_best, mse_best, mse_pers, tp, fp, fn)
-        tot_tp += tp
-        tot_fp += fp
-        tot_fn += fn
+    #     tp, fp, fn = score(detected, labels) # score predicted against actual
+    #     print(chan_id, lam_best, mse_best, mse_pers, tp, fp, fn)
+    #     tot_tp += tp
+    #     tot_fp += fp
+    #     tot_fn += fn
 
-        config, chan = build_errors_inputs(y_hat_q, y_test, chan_id)
-        detected = run_channel(config, chan, "ridge_w30_int8")
+    #     config, chan = build_errors_inputs(y_hat_q, y_test, chan_id)
+    #     detected = run_channel(config, chan, "ridge_w30_int8")
 
-        tpq, fpq, fnq = score(detected, labels) # score predicted against actual
-        print(chan_id, "int8", f"zero={np.mean(q == 0):.2f}", tpq, fpq, fnq)
-        totq_tp += tpq
-        totq_fp += fpq
-        totq_fn += fnq
+    #     tpq, fpq, fnq = score(detected, labels) # score predicted against actual
+    #     print(chan_id, "int8", f"zero={np.mean(q == 0):.2f}", tpq, fpq, fnq)
+    #     totq_tp += tpq
+    #     totq_fp += fpq
+    #     totq_fn += fnq
 
-    mem_fp32 = wts.astype(np.float32).nbytes
-    mem_int8 = q.nbytes + 4 + 4        # int8 weights + float32 bias + float32 scale
-    print("mem fp32:", mem_fp32, "int8:", mem_int8)
+    # mem_fp32 = wts.astype(np.float32).nbytes
+    # mem_int8 = q.nbytes + 4 + 4        # int8 weights + float32 bias + float32 scale
+    # print("mem fp32:", mem_fp32, "int8:", mem_int8)
 
 
-    print("\nTrue Positives:", tot_tp)
-    print("False Positives:", tot_fp)
-    print("False Negatives:", tot_fn)
+    # print("\nTrue Positives:", tot_tp)
+    # print("False Positives:", tot_fp)
+    # print("False Negatives:", tot_fn)
 
-    P_score = tot_tp / (tot_tp + tot_fp)
-    R_score = tot_tp / (tot_tp + tot_fn)
-    F1_score = 2 * P_score * R_score / (P_score + R_score)
+    # P_score = tot_tp / (tot_tp + tot_fp)
+    # R_score = tot_tp / (tot_tp + tot_fn)
+    # F1_score = 2 * P_score * R_score / (P_score + R_score)
 
-    print("\nP:", P_score)
-    print("R:", R_score)
-    print("F1:", F1_score)
+    # print("\nP:", P_score)
+    # print("R:", R_score)
+    # print("F1:", F1_score)
 
-    print("\nTrue Positives INT8:", totq_tp)
-    print("False Positives INT8:", totq_fp)
-    print("False Negatives INT8:", totq_fn)
+    # print("\nTrue Positives INT8:", totq_tp)
+    # print("False Positives INT8:", totq_fp)
+    # print("False Negatives INT8:", totq_fn)
 
-    P_score = totq_tp / (totq_tp + totq_fp)
-    R_score = totq_tp / (totq_tp + totq_fn)
-    F1_score = 2 * P_score * R_score / (P_score + R_score)
+    # P_score = totq_tp / (totq_tp + totq_fp)
+    # R_score = totq_tp / (totq_tp + totq_fn)
+    # F1_score = 2 * P_score * R_score / (P_score + R_score)
 
-    print("\nP INT8:", P_score)
-    print("R INT8:", R_score)
-    print("F1 INT8:", F1_score)
+    # print("\nP INT8:", P_score)
+    # print("R INT8:", R_score)
+    # print("F1 INT8:", F1_score)
 
 
 
