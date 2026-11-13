@@ -1,11 +1,9 @@
 import pandas as pd
 import numpy as np
 import ast
-
 from windows import make_windows
 from threshold_check import build_errors_inputs, run_channel, score
 from quant import quantize_int8, dequantize
-# from sanity import sanity_checks_ridge
 from mem_use import mem_check
 
 # This file handles solely the ridge regression linear model and its quantization testing
@@ -189,7 +187,7 @@ def quantize_weights(test_features, weights):
 
     int8_weights, scale = quantize_int8(weights[:-1])                       # 1
     weights_quant = np.append(dequantize(int8_weights, scale), weights[-1]) # 2
-    quant_pred  = test_features @ weights_quant                           # 3
+    quant_pred  = test_features @ weights_quant                             # 3
 
     return quant_pred, int8_weights
 
@@ -249,7 +247,6 @@ def main():
     tot_tp = 0
     tot_fn = 0
     tot_fp = 0
-
     totq_tp = 0
     totq_fn = 0
     totq_fp = 0
@@ -257,7 +254,6 @@ def main():
     prev_steps = 30
 
     for chan_id in channels:
-
         row = msl[msl["chan_id"] == chan_id].iloc[0]        # Curr channels row in the anomaly table
         labels = ast.literal_eval(row["anomaly_sequences"]) # NASA's labeled real anomalies
 
@@ -300,7 +296,5 @@ def main():
     scoring_helper_P_R_F1(tot_tp, tot_fp, tot_fn)
     scoring_helper_P_R_F1(totq_tp, totq_fp, totq_fn, True)
 
-
 if __name__ == "__main__":
-    # sanity_checks_ridge()
     main()
