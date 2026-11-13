@@ -30,7 +30,6 @@ def to_features(windowed_data, prev_steps):
     Returns # ---------- #
     bias_adjusted_data: the final outcome of the sequence 1-3 above
     '''
-    
     limit_data        = windowed_data[:, -prev_steps:, :]                         # 1
     flat_data         = limit_data.reshape(limit_data.shape[0], -1)               # 2    
     bias_adjust_data  = np.hstack([flat_data, np.ones((flat_data.shape[0], 1))])  # 3 
@@ -59,7 +58,6 @@ def fit_ridge(feats_mat, truths, lam):
     Returns # ---------- #
     weights: shape of (prev_steps * 55 + 1,) last entry is the bias
     '''
-
     # (FTF + lam*Id) @ w = FTy   ->   lhs @ w = rhs
     feats_trans = feats_mat.T # get the transpose of F
 
@@ -117,7 +115,6 @@ def split_train(features, target, val_frac = 0.2):
     the features set and truths of the validation and training portions
     fit_feats (1559, 1651), fit_truths (1559,), val_feats (390, 1651), val_truths (390,) on M-1
     '''
-
     num_tr_windows = features.shape[0]          # 1 (block)
     num_val_rows = round(val_frac * num_tr_windows)
     val_start = num_tr_windows - num_val_rows
@@ -151,7 +148,6 @@ def choose_lambda(fit_feats, fit_truths, val_feats, val_truths):
     Returns # ---------- #
     lam_best (float) minimizes the MSE and the MSE value corresponding to that lambda 
     '''
-
     mses = []
     lams = np.logspace(-4, 3, 8)
 
@@ -184,7 +180,6 @@ def quantize_weights(test_features, weights):
     Returns # ---------- #
     The predictions from the quantized weights, and the quantized weights
     '''
-
     int8_weights, scale = quantize_int8(weights[:-1])                       # 1
     weights_quant = np.append(dequantize(int8_weights, scale), weights[-1]) # 2
     quant_pred  = test_features @ weights_quant                             # 3
@@ -237,7 +232,6 @@ def scoring_helper_P_R_F1(tp, fp, fn, int8 = False):
     print("\nP:", P_score, "\nR:", R_score, "\nF1:", F1_score, "\n")
 
 def main():
-
     # get the channel IDs all into one list
     anoms_csv = pd.read_csv("data/labeled_anomalies.csv")
     msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
