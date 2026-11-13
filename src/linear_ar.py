@@ -129,6 +129,44 @@ def split_train(features, target, val_frac = 0.2):
 
     return fit_feats, fit_truths, val_feats, val_truths
 
+def choose_lambda(fit_feats, fit_truths, val_feats, val_truths):
+    '''
+    Parameters # ---------- #
+    fit_feats:   2D feature matrix of the first 80% time steps of the training set (N*0.8, 1651) on M-1
+    fit_truths:  Ground truth values for each row of data in the features matrix (N*0.8,)
+    val_feats:   2D feature matrix of the last 20% time steps of the training set (N*0.2, 1651) on M-1
+    val_truths:  Ground truth values for each row of data in the features matrix (N*0.2,)
+
+    Function # ---------- #
+    The goal of this function is to calculate weights using different lambdas to see which lambda
+    value out of the logspace 1e-4 to 1e3 minimizes the MSE on the validation features set
+
+    (1) For each lambda value in the log space, calculate the weights via fit_ridge and fit
+        them on the 80% fit split, and predict the final 20% validation split
+    (2) Uses np.argmin to isolate the lowest MSE index from the mses list and use that 
+        in the lambdas list and MSEs list to get the associated lambda/MSE value
+
+    -> DOES NOT RETURN WEIGHTS!!! The caller function refits weights again with lam_best later
+    
+    Returns # ---------- #
+    lam_best (float) minimizes the MSE and the MSE value corresponding to that lambda 
+    '''
+
+    mses = []
+    lams = np.logspace(-4, 3, 8)
+
+    for lam in lams:                                        # 1 (loop)
+        weights = fit_ridge(fit_feats, fit_truths, lam)
+        prediction = val_feats @ weights
+        mse = np.mean((prediction - val_truths)**2)
+        mses.append(mse)
+
+    best = np.argmin(mses)                                  # 2 (block)
+    lam_best = lams[best]
+    mse_best = mses[best]
+
+    return lam_best, mse_best
+
 def run_ridge_channels(chan_id, prev_steps = 30):
     '''
     Parameters # ---------- #
@@ -148,22 +186,11 @@ def run_ridge_channels(chan_id, prev_steps = 30):
     fit_feats, fit_truths, val_feats, val_truths = split_train(tr_feats, target)
 
     # persistent baseline: next = last
-    y_pers = val_feats[:, (prev_steps - 1) * 55]
-    mse_pers = np.mean((y_pers - val_truths)**2)
+    truths_pers = val_feats[:, (prev_steps - 1) * 55]
+    mse_pers = np.mean((truths_pers - val_truths)**2)
 
-    # get the possible lambdas in a list
-    mses = []
-    lambdas = np.logspace(-4, 3, 8)
+    lam_best, mse_best = choose_lambda(fit_feats, fit_truths, val_feats, val_truths)
 
-    for lam in lambdas: # get the MSE per lambda
-        wts = fit_ridge(fit_feats, fit_truths, lam)
-        pred = val_feats @ wts
-        mse = np.mean((pred - val_truths)**2)
-        mses.append(mse)
-
-    best = np.argmin(mses)    # get the best MSE and lambda associated to it
-    lam_best = lambdas[best]
-    mse_best = mses[best]
     wts = fit_ridge(tr_feats, target, lam_best)
     y_hat = te_feats @ wts
 
@@ -279,75 +306,75 @@ def main():
     # --------------- # --------------- # ------------------------------------------------------------------
     # now do the linear run across all 27 channels 
 
-    # # get the channel IDs all into one list
-    # anoms_csv = pd.read_csv("data/labeled_anomalies.csv")
-    # msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
-    # channels = msl["chan_id"].tolist()
-    # # print(len(channels)) # correctly 27 for all MSL channel id's
+    # get the channel IDs all into one list
+    anoms_csv = pd.read_csv("data/labeled_anomalies.csv")
+    msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
+    channels = msl["chan_id"].tolist()
+    # print(len(channels)) # correctly 27 for all MSL channel id's
 
-    # # keep a running total of true positives, false negatives & false positives
-    # tot_tp = 0
-    # tot_fn = 0
-    # tot_fp = 0
+    # keep a running total of true positives, false negatives & false positives
+    tot_tp = 0
+    tot_fn = 0
+    tot_fp = 0
 
-    # totq_tp = 0
-    # totq_fn = 0
-    # totq_fp = 0
+    totq_tp = 0
+    totq_fn = 0
+    totq_fp = 0
 
-    # for chan_id in channels:
+    for chan_id in channels:
 
-    #     y_hat, y_hat_q, y_test, lam_best, mse_best, mse_pers, wts, q, s = run_ridge_channels(chan_id, w=30)
+        y_hat, y_hat_q, y_test, lam_best, mse_best, mse_pers, wts, q, s = run_ridge_channels(chan_id, prev_steps=30)
         
         
-    #     config, chan = build_errors_inputs(y_hat, y_test, chan_id)
-    #     detected = run_channel(config, chan, "ridge_w30")
+        config, chan = build_errors_inputs(y_hat, y_test, chan_id)
+        detected = run_channel(config, chan, "ridge_w30")
 
-    #     row = msl[msl["chan_id"] == chan_id].iloc[0]       
-    #     labels = ast.literal_eval(row["anomaly_sequences"]) # what NASA labeled real
+        row = msl[msl["chan_id"] == chan_id].iloc[0]       
+        labels = ast.literal_eval(row["anomaly_sequences"]) # what NASA labeled real
 
-    #     tp, fp, fn = score(detected, labels) # score predicted against actual
-    #     print(chan_id, lam_best, mse_best, mse_pers, tp, fp, fn)
-    #     tot_tp += tp
-    #     tot_fp += fp
-    #     tot_fn += fn
+        tp, fp, fn = score(detected, labels) # score predicted against actual
+        print(chan_id, lam_best, mse_best, mse_pers, tp, fp, fn)
+        tot_tp += tp
+        tot_fp += fp
+        tot_fn += fn
 
-    #     config, chan = build_errors_inputs(y_hat_q, y_test, chan_id)
-    #     detected = run_channel(config, chan, "ridge_w30_int8")
+        config, chan = build_errors_inputs(y_hat_q, y_test, chan_id)
+        detected = run_channel(config, chan, "ridge_w30_int8")
 
-    #     tpq, fpq, fnq = score(detected, labels) # score predicted against actual
-    #     print(chan_id, "int8", f"zero={np.mean(q == 0):.2f}", tpq, fpq, fnq)
-    #     totq_tp += tpq
-    #     totq_fp += fpq
-    #     totq_fn += fnq
+        tpq, fpq, fnq = score(detected, labels) # score predicted against actual
+        print(chan_id, "int8", f"zero={np.mean(q == 0):.2f}", tpq, fpq, fnq)
+        totq_tp += tpq
+        totq_fp += fpq
+        totq_fn += fnq
 
-    # mem_fp32 = wts.astype(np.float32).nbytes
-    # mem_int8 = q.nbytes + 4 + 4        # int8 weights + float32 bias + float32 scale
-    # print("mem fp32:", mem_fp32, "int8:", mem_int8)
+    mem_fp32 = wts.astype(np.float32).nbytes
+    mem_int8 = q.nbytes + 4 + 4        # int8 weights + float32 bias + float32 scale
+    print("mem fp32:", mem_fp32, "int8:", mem_int8)
 
 
-    # print("\nTrue Positives:", tot_tp)
-    # print("False Positives:", tot_fp)
-    # print("False Negatives:", tot_fn)
+    print("\nTrue Positives:", tot_tp)
+    print("False Positives:", tot_fp)
+    print("False Negatives:", tot_fn)
 
-    # P_score = tot_tp / (tot_tp + tot_fp)
-    # R_score = tot_tp / (tot_tp + tot_fn)
-    # F1_score = 2 * P_score * R_score / (P_score + R_score)
+    P_score = tot_tp / (tot_tp + tot_fp)
+    R_score = tot_tp / (tot_tp + tot_fn)
+    F1_score = 2 * P_score * R_score / (P_score + R_score)
 
-    # print("\nP:", P_score)
-    # print("R:", R_score)
-    # print("F1:", F1_score)
+    print("\nP:", P_score)
+    print("R:", R_score)
+    print("F1:", F1_score)
 
-    # print("\nTrue Positives INT8:", totq_tp)
-    # print("False Positives INT8:", totq_fp)
-    # print("False Negatives INT8:", totq_fn)
+    print("\nTrue Positives INT8:", totq_tp)
+    print("False Positives INT8:", totq_fp)
+    print("False Negatives INT8:", totq_fn)
 
-    # P_score = totq_tp / (totq_tp + totq_fp)
-    # R_score = totq_tp / (totq_tp + totq_fn)
-    # F1_score = 2 * P_score * R_score / (P_score + R_score)
+    P_score = totq_tp / (totq_tp + totq_fp)
+    R_score = totq_tp / (totq_tp + totq_fn)
+    F1_score = 2 * P_score * R_score / (P_score + R_score)
 
-    # print("\nP INT8:", P_score)
-    # print("R INT8:", R_score)
-    # print("F1 INT8:", F1_score)
+    print("\nP INT8:", P_score)
+    print("R INT8:", R_score)
+    print("F1 INT8:", F1_score)
 
 
 
