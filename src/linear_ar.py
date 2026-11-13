@@ -376,9 +376,7 @@ def main():
     print("mem fp32:", mem_fp32, "int8:", mem_int8)
 
 
-    print("\nTrue Positives:", tot_tp)
-    print("False Positives:", tot_fp)
-    print("False Negatives:", tot_fn)
+    print("\nTrue Positives:", tot_tp, "\nFalse Positives:", tot_fp, "\nFalse Negatives:", tot_fn)
 
     P_score = tot_tp / (tot_tp + tot_fp)
     R_score = tot_tp / (tot_tp + tot_fn)
@@ -388,17 +386,13 @@ def main():
     print("R:", R_score)
     print("F1:", F1_score)
 
-    print("\nTrue Positives INT8:", totq_tp)
-    print("False Positives INT8:", totq_fp)
-    print("False Negatives INT8:", totq_fn)
+    print("\nTrue Positives INT8:", totq_tp, "\nFalse Positives INT8:", totq_fp, "\nFalse Negatives INT8:", totq_fn)
 
     P_score = totq_tp / (totq_tp + totq_fp)
     R_score = totq_tp / (totq_tp + totq_fn)
     F1_score = 2 * P_score * R_score / (P_score + R_score)
 
-    print("\nP INT8:", P_score)
-    print("R INT8:", R_score)
-    print("F1 INT8:", F1_score)
+    print("\nP INT8:", P_score, "\nR INT8:", R_score, "\nF1 INT8:", F1_score)
 
 
 
