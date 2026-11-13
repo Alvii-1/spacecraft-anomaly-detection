@@ -58,7 +58,6 @@ def fit_ridge(feats_mat, truths, lam):
     '''
 
     # (FTF + lam*Id) @ w = FTy   ->   lhs @ w = rhs
-
     feats_trans = feats_mat.T # get the transpose of F
 
     id_mat = np.eye(feats_mat.shape[1])          # 1
@@ -71,7 +70,7 @@ def fit_ridge(feats_mat, truths, lam):
 
 def run_ridge_channels(chan_id, w=30):
 
-    data_te = "data/test/" + chan_id + ".npy"
+    data_te = "data/test/"  + chan_id + ".npy"
     data_tr = "data/train/" + chan_id + ".npy"
     
     # using main's model for M-1, first verify the iwndow starts
