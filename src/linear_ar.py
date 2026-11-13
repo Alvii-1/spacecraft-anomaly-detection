@@ -167,6 +167,29 @@ def choose_lambda(fit_feats, fit_truths, val_feats, val_truths):
 
     return lam_best, mse_best
 
+def quantize_weights(test_features, weights):
+    '''
+    Parameters # ---------- #
+    test_features: The test features set, shape of (2209, 1651) on M-1
+    weights:       The weights that minimzie MSE with the best lambda value
+
+    Function # ---------- #
+    Quantizes all of the weights to int8 precision, except for the bias. It
+    uses a helper function in quant.py to conduct the quantization/dequantization
+    (1) 
+    (2)
+    (3)
+
+    Returns # ---------- #
+    The ground truths from the quantized weights, and the quantized weights
+    '''
+
+    q, s = quantize_int8(weights[:-1])
+    weights_quant = np.append(dequantize(q, s), weights[-1])
+    truths_quant  = test_features @ weights_quant
+
+    return truths_quant, weights_quant
+
 def run_ridge_channels(chan_id, prev_steps = 30):
     '''
     Parameters # ---------- #
@@ -189,15 +212,16 @@ def run_ridge_channels(chan_id, prev_steps = 30):
     truths_pers = val_feats[:, (prev_steps - 1) * 55]
     mse_pers = np.mean((truths_pers - val_truths)**2)
 
+    # get best lambda and mse, re-fit the weights using that new lambda
     lam_best, mse_best = choose_lambda(fit_feats, fit_truths, val_feats, val_truths)
-
     wts = fit_ridge(tr_feats, target, lam_best)
     y_hat = te_feats @ wts
 
-    # --------------- int8 : quantize all weights except the final entry (bias) --------------- #
-    q, s = quantize_int8(wts[:-1])
-    wts_q = np.append(dequantize(q, s), wts[-1])
-    y_hat_q = te_feats @ wts_q
+    # int8 quantization of weights, skip quantizing the bias 
+    y_hat_q, wts_q = quantize_weights(te_feats, wts)
+    # q, s = quantize_int8(wts[:-1])
+    # wts_q = np.append(dequantize(q, s), wts[-1])
+    # y_hat_q = te_feats @ wts_q
 
     return y_hat, y_hat_q, te_truths, lam_best, mse_best, mse_pers, wts, q, s
 
