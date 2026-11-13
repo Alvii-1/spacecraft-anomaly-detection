@@ -188,7 +188,7 @@ def quantize_weights(test_features, weights):
     weights_quant = np.append(dequantize(q, s), weights[-1])
     truths_quant  = test_features @ weights_quant
 
-    return truths_quant, weights_quant
+    return truths_quant, weights_quant, q
 
 def run_ridge_channels(chan_id, prev_steps = 30):
     '''
@@ -218,12 +218,12 @@ def run_ridge_channels(chan_id, prev_steps = 30):
     y_hat = te_feats @ wts
 
     # int8 quantization of weights, skip quantizing the bias 
-    y_hat_q, wts_q = quantize_weights(te_feats, wts)
+    y_hat_q, wts_q, q = quantize_weights(te_feats, wts)
     # q, s = quantize_int8(wts[:-1])
     # wts_q = np.append(dequantize(q, s), wts[-1])
     # y_hat_q = te_feats @ wts_q
 
-    return y_hat, y_hat_q, te_truths, lam_best, mse_best, mse_pers, wts, q, s
+    return y_hat, y_hat_q, te_truths, lam_best, mse_best, mse_pers, wts, q
 
 def main():
     m1_train_data = np.load("data/train/M-1.npy")
@@ -347,7 +347,7 @@ def main():
 
     for chan_id in channels:
 
-        y_hat, y_hat_q, y_test, lam_best, mse_best, mse_pers, wts, q, s = run_ridge_channels(chan_id, prev_steps=30)
+        y_hat, y_hat_q, y_test, lam_best, mse_best, mse_pers, wts, q = run_ridge_channels(chan_id, prev_steps=30)
         
         
         config, chan = build_errors_inputs(y_hat, y_test, chan_id)
