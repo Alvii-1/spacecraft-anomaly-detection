@@ -147,43 +147,32 @@ def run_ridge_channels(chan_id, prev_steps = 30):
 
     fit_feats, fit_truths, val_feats, val_truths = split_train(tr_feats, target)
 
-
-    # then add splits to choose lambda for shrinking weights correctly
-    y1 = y_tr[:, 0]         # target
-    N = F_tr.shape[0]       # total train windows
-    n_val = round(0.2 * N)  # validation rows
-    val_start = N - n_val   # slice to take out of target and flat train data
-    y_fit = y1[:val_start]
-    y_val = y1[val_start:]       
-    F_fit = F_tr[:val_start]
-    F_val = F_tr[val_start:]
-
     # persistent baseline: next = last
-    y_pers = F_val[:, (prev_steps - 1) * 55]
-    mse_pers = np.mean((y_pers - y_val)**2)
+    y_pers = val_feats[:, (prev_steps - 1) * 55]
+    mse_pers = np.mean((y_pers - val_truths)**2)
 
     # get the possible lambdas in a list
     mses = []
     lambdas = np.logspace(-4, 3, 8)
 
     for lam in lambdas: # get the MSE per lambda
-        wts = fit_ridge(F_fit, y_fit, lam)
-        pred = F_val @ wts
-        mse = np.mean((pred - y_val)**2)
+        wts = fit_ridge(fit_feats, fit_truths, lam)
+        pred = val_feats @ wts
+        mse = np.mean((pred - val_truths)**2)
         mses.append(mse)
 
     best = np.argmin(mses)    # get the best MSE and lambda associated to it
     lam_best = lambdas[best]
     mse_best = mses[best]
-    wts = fit_ridge(F_tr, y1, lam_best)
-    y_hat = F_te @ wts
+    wts = fit_ridge(tr_feats, target, lam_best)
+    y_hat = te_feats @ wts
 
     # --------------- int8 : quantize all weights except the final entry (bias) --------------- #
     q, s = quantize_int8(wts[:-1])
     wts_q = np.append(dequantize(q, s), wts[-1])
-    y_hat_q = F_te @ wts_q
+    y_hat_q = te_feats @ wts_q
 
-    return y_hat, y_hat_q, y_te, lam_best, mse_best, mse_pers, wts, q, s
+    return y_hat, y_hat_q, te_truths, lam_best, mse_best, mse_pers, wts, q, s
 
 def main():
     m1_train_data = np.load("data/train/M-1.npy")
