@@ -2,12 +2,12 @@
 
 import numpy as np
 
-def quantize_int8(w):
+def quantize_int8(w, levels = 127):
 
-    s = np.max(np.abs(w)) / 127
+    s = np.max(np.abs(w)) / levels
     if s == 0: s = 1.0    # all weights are 0 means all q are 0
 
-    q = np.clip(np.round(w/s), -127, 127).astype(np.int8)
+    q = np.clip(np.round(w/s), -levels, levels).astype(np.int8)
 
     return q, s
 

@@ -162,9 +162,13 @@ def single_channel_run(chan_id, msl, seed):
                 frac_ws_quant_0[name] = (int8_weight == 0).mean()
                 weight.copy_(torch.from_numpy(dequantize(int8_weight, scale)))
 
+    # Setup run IDs
+    run_id_nonqt = f"cnn_delta_seed_{seed}_final"
+    run_id_quant = f"cnn_delta_seed_{seed}_final_int8"
+
     # Get detection stats for the seed on the FP32 and INT* precisions & output results
-    tp, fp, fn    = predict_and_score(model, te_feats, te_truths, chan_id, labels, f"cnn_delta_seed_{seed}_final")
-    tpq, fpq, fnq = predict_and_score(quantized_model, te_feats, te_truths, chan_id, labels, f"cnn_delta_seed_{seed}_final_int8")
+    tp, fp, fn    = predict_and_score(model, te_feats, te_truths, chan_id, labels, run_id_nonqt)
+    tpq, fpq, fnq = predict_and_score(quantized_model, te_feats, te_truths, chan_id, labels, run_id_quant)
     
     print(
         chan_id, 
@@ -177,6 +181,12 @@ def single_channel_run(chan_id, msl, seed):
 
     return tp, fp, fn, tpq, fpq, fnq, best_val
 
+def persistence_score(te_feats, te_truths, chan_id, labels):
+    predicted = te_feats[:, -1, 0]                      # no model: copy the last value
+    config, chan = build_errors_inputs(predicted, te_truths, chan_id)
+    detected = run_channel(config, chan, "persistence")
+    return score(detected, labels)
+
 
 def main():
      # get the channel IDs all into one list
@@ -184,15 +194,29 @@ def main():
     msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
     channels = msl["chan_id"].tolist()
 
-    # Single channel run
-    # single_channel_run("M-1")
-
-    #TODO main 27 channel run
-
+    # Verify memory usage should drop to 1/4 of original
     fp32_b, int8_b = mem_check_CNN(CNN())
     print("Memory FP32:", fp32_b, "B | INT8:", int8_b, "B | ratio:", round(fp32_b / int8_b, 2))
 
-    for seed in [0, 1, 2]:
+    # Persistence baseline: no model, predict the last value
+    p_tp, p_fp, p_fn = 0, 0, 0
+    for chan_id in channels:
+        row = msl[msl["chan_id"] == chan_id].iloc[0]
+        labels = ast.literal_eval(row["anomaly_sequences"])
+        tr_feats, te_feats, tr_truths, te_truths = load_3D_channel(chan_id)
+
+        tp, fp, fn = persistence_score(te_feats, te_truths, chan_id, labels)
+        print(chan_id, "PERSISTENCE", tp, fp, fn)
+        p_tp += tp
+        p_fp += fp
+        p_fn += fn
+
+    print("PERSISTENCE:")
+    scoring_helper_P_R_F1(p_tp, p_fp, p_fn)
+
+    # Full 27 channel run
+    seeds = [0, 1, 2]
+    for seed in seeds:
         print(f" ---------- Seed {seed} ---------- ")
         # keep a running total of true positives, false negatives & false positives for reg and quant
         tot_tp = 0
