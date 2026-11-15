@@ -1,9 +1,11 @@
 import numpy as np
 import pandas as pd
 import torch
+import copy
 from torch import nn
 from linear_ar import split_train
 from windows import make_windows
+from torch.utils.data import TensorDataset, DataLoader
 
 # This file handles only the CNN model
 
@@ -28,7 +30,7 @@ class CNN(nn.Module):
 
 
     def forward(self, x):    # x : (N, cols = 55, prev_steps = 250)
-        return self.net(x)   # get back a linear-comatible dataset as (N, 1)
+        return self.net(x)   # # -> (N, 1) predicted next val per window
 
 def load_3D_channel(chan_id):
     '''
@@ -51,16 +53,12 @@ def load_3D_channel(chan_id):
 
     return train_set, test_set, train_truths, test_truths
 
-def main():
-     # get the channel IDs all into one list
-    anoms_csv = pd.read_csv("data/labeled_anomalies.csv")
-    msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
-    channels = msl["chan_id"].tolist()
+
+def single_channel_run(chan_id):
     prev_steps = 250
 
     # Load M-1, get the target, and split its training set into
     # First 80% of time steps in training data = fit, last 20% as validation
-    chan_id = "M-1"
     tr_feats, te_feats, tr_truths, te_truths = load_3D_channel(chan_id)
 
     print(tr_feats.shape)
@@ -76,6 +74,18 @@ def main():
         out = model(X_t)
 
     print(out.shape, sum(p.numel() for p in model.parameters()))
+
+def main():
+     # get the channel IDs all into one list
+    anoms_csv = pd.read_csv("data/labeled_anomalies.csv")
+    msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
+    channels = msl["chan_id"].tolist()
+
+    # Single channel run
+    single_channel_run("M-1")
+
+    # TODO main 27 channel run
+
 
 if __name__ == "__main__":
     main()
