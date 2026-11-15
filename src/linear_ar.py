@@ -237,7 +237,7 @@ def main():
     msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
     channels = msl["chan_id"].tolist()
 
-    # keep a running total of true positives, false negatives & false positives
+    # keep a running total of true positives, false negatives & false positives for reg and quant
     tot_tp = 0
     tot_fn = 0
     tot_fp = 0

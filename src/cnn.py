@@ -2,11 +2,12 @@ import numpy as np
 import pandas as pd
 import torch
 import copy
+import ast
 from torch import nn
-from linear_ar import split_train
+from linear_ar import split_train, scoring_helper_P_R_F1
 from windows import make_windows
 from torch.utils.data import TensorDataset, DataLoader
-from threshold_check import run_channel
+from threshold_check import run_channel, build_errors_inputs, score
 
 # This file handles only the CNN model
 
@@ -92,7 +93,7 @@ def train_CNN(fit_feats, fit_truths, val_feats, val_truths):
         model.eval()
         with torch.no_grad():
             val_mse = loss_fn(model(val_feats_tensor), val_truths_tensor) # compute loss on the validation set now
-        print(epoch, loss.item(), val_mse.item()) # prints only for final batch
+        # print(epoch, loss.item(), val_mse.item()) # prints only for final batch
 
         # For early stopping due to excessive bad epochs
         if best_val - 0.0003 > val_mse:
@@ -107,53 +108,74 @@ def train_CNN(fit_feats, fit_truths, val_feats, val_truths):
     return model, best_val.item()
 
 
-def single_channel_run(chan_id):
-    prev_steps = 250
+def single_channel_run(chan_id, msl, int8_tag):
+
+    row = msl[msl["chan_id"] == chan_id].iloc[0]        # Curr channels row in the anomaly table
+    labels = ast.literal_eval(row["anomaly_sequences"]) # NASA's labeled real anomalies
 
     # Load M-1, get the target, and split its training set into
     # First 80% of time steps in training data = fit, last 20% as validation
     tr_feats, te_feats, tr_truths, te_truths = load_3D_channel(chan_id)
 
-    print(tr_feats.shape)
+    # print(tr_feats.shape)
     last_tr = tr_feats[:, -1, 0]
     target = tr_truths[:, 0] - last_tr
     fit_feats, fit_truths, val_feats, val_truths = split_train(tr_feats, target)
 
-    # Convert fit data from FP64 to FP 32, and convert the data organization in the set
-    # from (N, 250, 55) to (N, 55, 250) because PyTorch wants the cols first
-    X_t = torch.from_numpy(fit_feats).float().permute(0, 2, 1)
-
-    model = CNN()
-    with torch.no_grad():
-        out = model(X_t)
-
-    print(out.shape, sum(p.numel() for p in model.parameters()))
-
     # Call the training loop
     model, best_val = train_CNN(fit_feats, fit_truths, val_feats, val_truths)
-    print(chan_id, best_val)
+
+    # Set up the testing apparatus & do the FP32/reorder of data on test set
+    # get the channel IDs all into one list
+    last_te = te_feats[:, -1, 0]
+    te_feats_adjust = torch.from_numpy(te_feats).float().permute(0, 2, 1)
+    model.eval()
+
+    # Prediction
+    with torch.no_grad():
+        change = model(te_feats_adjust).squeeze(1).numpy() # predicted change as (N,)
+    predicted = change + last_te
+
+    # Prepare input for Hundman's anomaly thresholding, their code is used to deicde what
+    # exactly counts as an anomaly (the threshold a data point becomes an anomaly at)
+    config, chan = build_errors_inputs(predicted, te_truths, chan_id)
+    detected = run_channel(config, chan, f"cnn_delta_s0{int8_tag}")
+
+    # Now score the detections into True Positive (tp), False Positives (fp), and False Negatives (fn)
+    tp, fp, fn = score(detected, labels) 
+    print(chan_id, "Best MSE:", best_val, "TP:", tp, "FP:", fp, "FN:", fn)
+
+    return tp, fp, fn, best_val
+
 
 def main():
      # get the channel IDs all into one list
     anoms_csv = pd.read_csv("data/labeled_anomalies.csv")
     msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
     channels = msl["chan_id"].tolist()
-    prev_steps = 250
 
     # Single channel run
     # single_channel_run("M-1")
 
-    # TODO main 27 channel run
+    #TODO main 27 channel run
+
+    # keep a running total of true positives, false negatives & false positives for reg and quant
+    tot_tp = 0
+    tot_fn = 0
+    tot_fp = 0
+    totq_tp = 0
+    totq_fn = 0
+    totq_fp = 0
 
     for chan_id in channels:
-        tr_feats, te_feats, tr_truths, te_truths = load_3D_channel(chan_id)
 
-        last_tr = tr_feats[:, -1, 0]
-        target = tr_truths[:, 0] - last_tr
-        fit_feats, fit_truths, val_feats, val_truths = split_train(tr_feats, target)
+        # Scoring run for all 27 channels without quantization
+        tp, fp, fn, val = single_channel_run(chan_id, msl, "")
+        tot_tp += tp
+        tot_fp += fp
+        tot_fn += fn
 
-        model, best_val = train_CNN(fit_feats, fit_truths, val_feats, val_truths)
-
+    scoring_helper_P_R_F1(tot_tp, tot_fp, tot_fn)
 
 
 if __name__ == "__main__":
