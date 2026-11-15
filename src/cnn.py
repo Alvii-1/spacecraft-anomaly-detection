@@ -139,7 +139,7 @@ def single_channel_run(chan_id, msl, int8_tag):
     # Prepare input for Hundman's anomaly thresholding, their code is used to deicde what
     # exactly counts as an anomaly (the threshold a data point becomes an anomaly at)
     config, chan = build_errors_inputs(predicted, te_truths, chan_id)
-    detected = run_channel(config, chan, f"cnn_delta_s0{int8_tag}")
+    detected = run_channel(config, chan, f"cnn_delta_seed_0{int8_tag}")
 
     # Now score the detections into True Positive (tp), False Positives (fp), and False Negatives (fn)
     tp, fp, fn = score(detected, labels) 
