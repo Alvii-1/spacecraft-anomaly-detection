@@ -186,7 +186,7 @@ def quantize_weights(test_features, weights):
 
     return quant_pred, int8_weights
 
-def ridge_regression(tr_feats, target, prev_steps = 30):
+def ridge_regression(tr_feats, target, prev_steps = 30, delta = False):
     '''
     Parameters # ---------- #
     tr_feats:   The training set feature matrix
@@ -212,7 +212,7 @@ def ridge_regression(tr_feats, target, prev_steps = 30):
     fit_feats, fit_truths, val_feats, val_truths = split_train(tr_feats, target)
 
     # persistent baseline: next = last
-    pred_pers = val_feats[:, (prev_steps - 1) * 55]
+    pred_pers = 0 if delta else val_feats[:, (prev_steps - 1) * 55]
     mse_pers = np.mean((pred_pers - val_truths)**2)
 
     # get best lambda and mse, re-fit the weights using that new lambda
@@ -246,6 +246,8 @@ def main():
     totq_fp = 0
 
     prev_steps = 30
+    delta = True
+    tag = f"ridge_w{prev_steps}" + ("_delta" if delta else "")
 
     for chan_id in channels:
         row = msl[msl["chan_id"] == chan_id].iloc[0]        # Curr channels row in the anomaly table
@@ -253,17 +255,23 @@ def main():
 
         # Load data, get the targets
         tr_feats, te_feats, tr_truths, te_truths = load_channel(chan_id, prev_steps = prev_steps)
-        target = tr_truths[:, 0]
+        last_tr = tr_feats[:, (prev_steps - 1) * 55]
+        last_te = te_feats[:, (prev_steps - 1) * 55]
+        target = tr_truths[:, 0] - last_tr if delta else tr_truths[:, 0]
 
         # Get the optimal weights, do the prediction, and get quantized prediction & weights
-        weights, lam_best, mse_best, mse_pers = ridge_regression(tr_feats, target, prev_steps = prev_steps)
+        weights, lam_best, mse_best, mse_pers = ridge_regression(tr_feats, target, prev_steps = prev_steps, delta = delta)
         predict = te_feats @ weights
         quant_predict, quant_weights = quantize_weights(te_feats, weights)
+
+        if delta:
+            predict = predict + last_te
+            quant_predict = quant_predict + last_te
 
         # Prepare input for Hundman's anomaly thresholding, their code is used to deicde what
         # exactly counts as an anomaly (the threshold a data point becomes an anomaly at)
         config, chan = build_errors_inputs(predict, te_truths, chan_id)
-        detected = run_channel(config, chan, f"ridge_w{prev_steps}")
+        detected = run_channel(config, chan, tag)
 
         # Now score the detections into True Positive (tp), False Positives (fp), and False Negatives (fn)
         tp, fp, fn = score(detected, labels) 
@@ -274,7 +282,7 @@ def main():
 
         # Same as above 2 blocks, but now for the quantized weight prediction
         config, chan = build_errors_inputs(quant_predict, te_truths, chan_id)
-        detected = run_channel(config, chan, f"ridge_w{prev_steps}_INT8")
+        detected = run_channel(config, chan, tag + "_INT8")
 
         tpq, fpq, fnq = score(detected, labels)
         print(chan_id, "int8", f"zero={np.mean(quant_weights == 0):.2f}", tpq, fpq, fnq)
