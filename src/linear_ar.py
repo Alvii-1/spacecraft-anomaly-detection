@@ -246,7 +246,7 @@ def main():
     totq_fp = 0
 
     prev_steps = 30
-    delta = True
+    delta = False
     tag = f"ridge_w{prev_steps}" + ("_delta" if delta else "")
 
     for chan_id in channels:
