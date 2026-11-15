@@ -81,7 +81,7 @@ def train_CNN(fit_feats, fit_truths, val_feats, val_truths):
     opt = torch.optim.Adam(model.parameters(), lr =  1e-3)  # w <- w - eta * gradient, the weight gets its own step size
 
     # Training loop
-    best_val, best_state, bad_epochs = float("inf"), None, 0
+    best_val, best_state, bad_epochs, best_epoch = float("inf"), None, 0, 0
     for epoch in range(35):
         model.train()
         for fit_inputs, fittruths in loader:
@@ -97,7 +97,7 @@ def train_CNN(fit_feats, fit_truths, val_feats, val_truths):
 
         # For early stopping due to excessive bad epochs
         if best_val - 0.0003 > val_mse:
-            best_val, best_state, bad_epochs = val_mse, copy.deepcopy(model.state_dict()), 0
+            best_val, best_state, bad_epochs, best_epoch = val_mse, copy.deepcopy(model.state_dict()), 0, epoch
         else:
             bad_epochs += 1
             if bad_epochs >= 10:
@@ -105,7 +105,7 @@ def train_CNN(fit_feats, fit_truths, val_feats, val_truths):
 
     model.load_state_dict(best_state)
 
-    return model, best_val.item()
+    return model, best_val.item(), best_epoch
 
 
 def single_channel_run(chan_id, msl, int8_tag):
@@ -123,7 +123,7 @@ def single_channel_run(chan_id, msl, int8_tag):
     fit_feats, fit_truths, val_feats, val_truths = split_train(tr_feats, target)
 
     # Call the training loop
-    model, best_val = train_CNN(fit_feats, fit_truths, val_feats, val_truths)
+    model, best_val, best_epoch = train_CNN(fit_feats, fit_truths, val_feats, val_truths)
 
     # Set up the testing apparatus & do the FP32/reorder of data on test set
     # get the channel IDs all into one list
@@ -139,11 +139,11 @@ def single_channel_run(chan_id, msl, int8_tag):
     # Prepare input for Hundman's anomaly thresholding, their code is used to deicde what
     # exactly counts as an anomaly (the threshold a data point becomes an anomaly at)
     config, chan = build_errors_inputs(predicted, te_truths, chan_id)
-    detected = run_channel(config, chan, f"cnn_delta_seed_0{int8_tag}")
+    detected = run_channel(config, chan, f"cnn_delta_seed_0_check_epochs{int8_tag}")
 
     # Now score the detections into True Positive (tp), False Positives (fp), and False Negatives (fn)
     tp, fp, fn = score(detected, labels) 
-    print(chan_id, "Best MSE:", best_val, "TP:", tp, "FP:", fp, "FN:", fn)
+    print(chan_id, "Best MSE:", best_val, "BEST EPOCH:", best_epoch, "TP:", tp, "FP:", fp, "FN:", fn)
 
     return tp, fp, fn, best_val
 
