@@ -8,6 +8,8 @@ from linear_ar import split_train, scoring_helper_P_R_F1
 from windows import make_windows
 from torch.utils.data import TensorDataset, DataLoader
 from threshold_check import run_channel, build_errors_inputs, score
+from quant import quantize_int8, dequantize
+from mem_use import mem_check_CNN
 
 # This file handles only the CNN model
 
@@ -55,8 +57,8 @@ def load_3D_channel(chan_id):
 
     return train_set, test_set, train_truths, test_truths
 
-def train_CNN(fit_feats, fit_truths, val_feats, val_truths):
-    torch.manual_seed(0) # fixed seed
+def train_CNN(fit_feats, fit_truths, val_feats, val_truths, seed):
+    torch.manual_seed(seed) # fixed seed
 
     # Create the tensors for each set, the fit and val sets
     # Change precision from FP64 to FP32 (numpy stores 64, torch wants 32)
@@ -107,8 +109,31 @@ def train_CNN(fit_feats, fit_truths, val_feats, val_truths):
 
     return model, best_val.item(), best_epoch
 
+def predict_and_score(model, te_feats, te_truths, chan_id, labels, run_id):
 
-def single_channel_run(chan_id, msl, int8_tag):
+    # Setup test set
+    last_te = te_feats[:, -1, 0]
+    te_feats_adjust = torch.from_numpy(te_feats).float().permute(0, 2, 1)
+    model.eval()
+
+    # Prediction
+    with torch.no_grad():
+        change = model(te_feats_adjust).squeeze(1).numpy() # predicted change as (N,)
+    predicted = change + last_te
+
+    # Prepare input for Hundman's anomaly thresholding, their code is used to deicde what
+    # exactly counts as an anomaly (the threshold a data point becomes an anomaly at)
+    config, chan = build_errors_inputs(predicted, te_truths, chan_id)
+    detected = run_channel(config, chan, run_id)
+
+    # Now score the detections into True Positive (tp), False Positives (fp), and False Negatives (fn)
+    tp, fp, fn = score(detected, labels) 
+
+
+    return tp, fp, fn
+
+
+def single_channel_run(chan_id, msl, seed):
 
     row = msl[msl["chan_id"] == chan_id].iloc[0]        # Curr channels row in the anomaly table
     labels = ast.literal_eval(row["anomaly_sequences"]) # NASA's labeled real anomalies
@@ -123,29 +148,34 @@ def single_channel_run(chan_id, msl, int8_tag):
     fit_feats, fit_truths, val_feats, val_truths = split_train(tr_feats, target)
 
     # Call the training loop
-    model, best_val, best_epoch = train_CNN(fit_feats, fit_truths, val_feats, val_truths)
+    model, best_val, best_epoch = train_CNN(fit_feats, fit_truths, val_feats, val_truths, seed)
 
-    # Set up the testing apparatus & do the FP32/reorder of data on test set
-    # get the channel IDs all into one list
-    last_te = te_feats[:, -1, 0]
-    te_feats_adjust = torch.from_numpy(te_feats).float().permute(0, 2, 1)
-    model.eval()
+    # Deep copy of model for INT8 weight precision
+    quantized_model = copy.deepcopy(model)
+    frac_ws_quant_0 = {}
 
-    # Prediction
+    # Call the function to quantize / record quantization scale
     with torch.no_grad():
-        change = model(te_feats_adjust).squeeze(1).numpy() # predicted change as (N,)
-    predicted = change + last_te
+        for name, weight in quantized_model.named_parameters():
+            if name.endswith("weight"):
+                int8_weight, scale = quantize_int8(weight.detach().numpy())
+                frac_ws_quant_0[name] = (int8_weight == 0).mean()
+                weight.copy_(torch.from_numpy(dequantize(int8_weight, scale)))
 
-    # Prepare input for Hundman's anomaly thresholding, their code is used to deicde what
-    # exactly counts as an anomaly (the threshold a data point becomes an anomaly at)
-    config, chan = build_errors_inputs(predicted, te_truths, chan_id)
-    detected = run_channel(config, chan, f"cnn_delta_seed_0_check_epochs{int8_tag}")
+    # Get detection stats for the seed on the FP32 and INT* precisions & output results
+    tp, fp, fn    = predict_and_score(model, te_feats, te_truths, chan_id, labels, f"cnn_delta_seed_{seed}_final")
+    tpq, fpq, fnq = predict_and_score(quantized_model, te_feats, te_truths, chan_id, labels, f"cnn_delta_seed_{seed}_final_int8")
+    
+    print(
+        chan_id, 
+        "Best MSE:", best_val, 
+        "BEST EPOCH:", best_epoch, 
+        "FP32", tp, fp, fn,
+        "INT8", tpq, fpq, fnq,
+        "ZEROS", {k: round(float(v), 2) for k, v in frac_ws_quant_0.items()}
+    )
 
-    # Now score the detections into True Positive (tp), False Positives (fp), and False Negatives (fn)
-    tp, fp, fn = score(detected, labels) 
-    print(chan_id, "Best MSE:", best_val, "BEST EPOCH:", best_epoch, "TP:", tp, "FP:", fp, "FN:", fn)
-
-    return tp, fp, fn, best_val
+    return tp, fp, fn, tpq, fpq, fnq, best_val
 
 
 def main():
@@ -159,23 +189,37 @@ def main():
 
     #TODO main 27 channel run
 
-    # keep a running total of true positives, false negatives & false positives for reg and quant
-    tot_tp = 0
-    tot_fn = 0
-    tot_fp = 0
-    totq_tp = 0
-    totq_fn = 0
-    totq_fp = 0
+    fp32_b, int8_b = mem_check_CNN(CNN())
+    print("Memory FP32:", fp32_b, "B | INT8:", int8_b, "B | ratio:", round(fp32_b / int8_b, 2))
 
-    for chan_id in channels:
+    for seed in [0, 1, 2]:
+        print(f" ---------- Seed {seed} ---------- ")
+        # keep a running total of true positives, false negatives & false positives for reg and quant
+        tot_tp = 0
+        tot_fn = 0
+        tot_fp = 0
 
-        # Scoring run for all 27 channels without quantization
-        tp, fp, fn, val = single_channel_run(chan_id, msl, "")
-        tot_tp += tp
-        tot_fp += fp
-        tot_fn += fn
+        totq_tp = 0
+        totq_fn = 0
+        totq_fp = 0
 
-    scoring_helper_P_R_F1(tot_tp, tot_fp, tot_fn)
+        for chan_id in channels:
+
+            # Scoring run for all 27 channels without quantization
+            tp, fp, fn, tpq, fpq, fnq, val = single_channel_run(chan_id, msl, seed)
+            tot_tp += tp
+            tot_fp += fp
+            tot_fn += fn
+
+            totq_tp += tpq
+            totq_fn += fnq
+            totq_fp += fpq
+
+        print("FP32:")
+        scoring_helper_P_R_F1(tot_tp, tot_fp, tot_fn)
+
+        print("INT8:")
+        scoring_helper_P_R_F1(totq_tp, totq_fp, totq_fn)
 
 
 if __name__ == "__main__":
