@@ -96,7 +96,7 @@ def train_CNN(fit_feats, fit_truths, val_feats, val_truths):
         # print(epoch, loss.item(), val_mse.item()) # prints only for final batch
 
         # For early stopping due to excessive bad epochs
-        if best_val - 0.0003 > val_mse:
+        if best_val > val_mse: # before was best_val -0.0003 > val_mse:
             best_val, best_state, bad_epochs, best_epoch = val_mse, copy.deepcopy(model.state_dict()), 0, epoch
         else:
             bad_epochs += 1
