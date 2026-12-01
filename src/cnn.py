@@ -17,22 +17,6 @@ from mem_use import mem_check_CNN
 class CNN(nn.Module):
     def __init__(self, k = 5):
         super().__init__()
-        # self.net = nn.Sequential(
-        #     # Layer 1
-        #     nn.Conv1d(55, 16, kernel_size = 5),
-        #     nn.ReLU(),
-        #     nn.MaxPool1d(2),
-
-        #     # Layer 2
-        #     nn.Conv1d(16, 16, kernel_size = 5),
-        #     nn.ReLU(),
-        #     nn.MaxPool1d(2),
-
-        #     # Flatten & Linear Model
-        #     nn.Flatten(),
-        #     nn.Linear(944, 1)
-        # )
-
         layers = [
             # Layer 1
             nn.Conv1d(55, 16, kernel_size = k),
