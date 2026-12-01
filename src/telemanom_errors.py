@@ -1,3 +1,9 @@
+# Adapted from telemanom (https://github.com/khundman/telemanom), errors.py
+# Copyright (c) 2018, California Institute of Technology ("Caltech").
+# U.S. Government sponsorship acknowledged. All rights reserved.
+# Redistributed under the telemanom license (see LICENSE-telemanom.txt).
+# Modified: prune_anoms uses i_to_remove.astype(int) for modern NumPy.
+
 import numpy as np
 import pandas as pd
 import more_itertools as mit
