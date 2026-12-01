@@ -1,0 +1,10 @@
+date,model,setting,value,median_val_ratio,tp,fp,fn,notes
+2026-12-01,cnn_delta,k,3,0.9826,17,3,19,"seed 0, select by median val ratio"
+2026-12-01,cnn_delta,k,5,0.996,15,2,21,"seed 0, select by median val ratio"
+2026-12-01,cnn_delta,k,9,1.0014,15,2,21,"seed 0, select by median val ratio"
+2026-12-01,cnn_delta,k3_seed,0,,17,3,19,fp32
+2026-12-01,cnn_delta,k3_seed,0,,17,3,19,int8
+2026-12-01,cnn_delta,k3_seed,1,,16,3,20,fp32
+2026-12-01,cnn_delta,k3_seed,1,,16,3,20,int8
+2026-12-01,cnn_delta,k3_seed,2,,17,2,19,fp32
+2026-12-01,cnn_delta,k3_seed,2,,17,2,19,int8

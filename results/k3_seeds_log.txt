@@ -1,0 +1,139 @@
+Memory FP32: 17668 B | INT8: 4528 B | ratio: 3.9
+ ---------- Seed 0 ---------- 
+M-6 Best MSE: 4.135779818170704e-06 BEST EPOCH: 34 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+M-1 Best MSE: 0.08564148843288422 BEST EPOCH: 34 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.02, 'net.3.weight': 0.01, 'net.7.weight': 0.03}
+M-2 Best MSE: 0.023232700303196907 BEST EPOCH: 3 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+S-2 Best MSE: 1.3437518646242097e-05 BEST EPOCH: 32 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+P-10 Best MSE: 3.280580585851567e-06 BEST EPOCH: 34 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+T-4 Best MSE: 0.0570448599755764 BEST EPOCH: 14 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.02, 'net.3.weight': 0.01, 'net.7.weight': 0.02}
+T-5 Best MSE: 2.029150891758036e-06 BEST EPOCH: 31 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+F-7 Best MSE: 0.24672603607177734 BEST EPOCH: 29 FP32 1 1 2 INT8 1 1 2 ZEROS {'net.0.weight': 0.03, 'net.3.weight': 0.02, 'net.7.weight': 0.06}
+M-3 Best MSE: 0.006830192636698484 BEST EPOCH: 5 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+M-4 Best MSE: 0.011987552046775818 BEST EPOCH: 3 FP32 1 1 0 INT8 1 1 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+M-5 Best MSE: 0.05924448370933533 BEST EPOCH: 6 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+P-15 Best MSE: 1.9304192392155528e-05 BEST EPOCH: 12 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.0}
+C-1 Best MSE: 0.005827290005981922 BEST EPOCH: 5 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+C-2 Best MSE: 1.400437940901611e-05 BEST EPOCH: 31 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+T-12 Best MSE: 0.001565424958243966 BEST EPOCH: 6 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+T-13 Best MSE: 0.00037892578984610736 BEST EPOCH: 3 FP32 0 0 2 INT8 0 0 2 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+F-4 Best MSE: 0.005061763804405928 BEST EPOCH: 32 FP32 0 1 1 INT8 0 1 1 ZEROS {'net.0.weight': 0.02, 'net.3.weight': 0.01, 'net.7.weight': 0.04}
+F-5 Best MSE: 0.005188056267797947 BEST EPOCH: 3 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+D-14 Best MSE: 1.203372221425525e-06 BEST EPOCH: 34 FP32 0 0 2 INT8 0 0 2 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.0}
+T-9 Best MSE: 1.8721912056207657e-05 BEST EPOCH: 14 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.0}
+P-14 Best MSE: 3.321324015814753e-07 BEST EPOCH: 32 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.0}
+T-8 Best MSE: 6.324079731712118e-05 BEST EPOCH: 3 FP32 2 0 0 INT8 2 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.0}
+P-11 Best MSE: 0.0021247814875096083 BEST EPOCH: 3 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+D-15 Best MSE: 0.2821667492389679 BEST EPOCH: 34 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.02, 'net.3.weight': 0.02, 'net.7.weight': 0.03}
+D-16 Best MSE: 0.00011982786963926628 BEST EPOCH: 4 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+M-7 Best MSE: 4.424257349455729e-05 BEST EPOCH: 4 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.0}
+F-8 Best MSE: 0.11241856217384338 BEST EPOCH: 27 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.03, 'net.3.weight': 0.01, 'net.7.weight': 0.04}
+FP32:
+True Positives: 17 
+False Positives: 3 
+False Negatives: 19
+
+P: 0.85 
+R: 0.4722222222222222 
+F1: 0.6071428571428571 
+
+INT8:
+True Positives: 17 
+False Positives: 3 
+False Negatives: 19
+
+P: 0.85 
+R: 0.4722222222222222 
+F1: 0.6071428571428571 
+
+ ---------- Seed 1 ---------- 
+M-6 Best MSE: 8.140346494656114e-07 BEST EPOCH: 34 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+M-1 Best MSE: 0.08835354447364807 BEST EPOCH: 33 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.02, 'net.3.weight': 0.01, 'net.7.weight': 0.04}
+M-2 Best MSE: 0.022900918498635292 BEST EPOCH: 1 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+S-2 Best MSE: 2.785333890642505e-06 BEST EPOCH: 33 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+P-10 Best MSE: 3.2464597552461782e-06 BEST EPOCH: 30 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+T-4 Best MSE: 0.05701180174946785 BEST EPOCH: 9 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+T-5 Best MSE: 1.1256250900260056e-06 BEST EPOCH: 34 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+F-7 Best MSE: 0.2747479975223541 BEST EPOCH: 28 FP32 1 2 2 INT8 1 2 2 ZEROS {'net.0.weight': 0.03, 'net.3.weight': 0.01, 'net.7.weight': 0.06}
+M-3 Best MSE: 0.00694911926984787 BEST EPOCH: 2 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+M-4 Best MSE: 0.011962526477873325 BEST EPOCH: 4 FP32 1 1 0 INT8 1 1 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+M-5 Best MSE: 0.05733104795217514 BEST EPOCH: 9 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.02}
+P-15 Best MSE: 1.940949005074799e-05 BEST EPOCH: 10 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+C-1 Best MSE: 0.005939935799688101 BEST EPOCH: 8 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.02}
+C-2 Best MSE: 4.338702638051473e-06 BEST EPOCH: 34 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+T-12 Best MSE: 0.0015774040948599577 BEST EPOCH: 1 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+T-13 Best MSE: 0.000366087508155033 BEST EPOCH: 7 FP32 0 0 2 INT8 0 0 2 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+F-4 Best MSE: 0.006491868756711483 BEST EPOCH: 2 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+F-5 Best MSE: 0.005022198893129826 BEST EPOCH: 8 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.02}
+D-14 Best MSE: 1.1759289009205531e-06 BEST EPOCH: 34 FP32 0 0 2 INT8 0 0 2 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.0}
+T-9 Best MSE: 2.26030115300091e-05 BEST EPOCH: 11 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+P-14 Best MSE: 2.7626077780951164e-07 BEST EPOCH: 33 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+T-8 Best MSE: 4.0271832403959706e-05 BEST EPOCH: 1 FP32 2 0 0 INT8 2 0 0 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.0, 'net.7.weight': 0.0}
+P-11 Best MSE: 0.0021346700377762318 BEST EPOCH: 5 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+D-15 Best MSE: 0.3191037178039551 BEST EPOCH: 33 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.03, 'net.3.weight': 0.01, 'net.7.weight': 0.03}
+D-16 Best MSE: 7.16220383765176e-05 BEST EPOCH: 4 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+M-7 Best MSE: 2.780251634248998e-05 BEST EPOCH: 4 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+F-8 Best MSE: 0.11561726778745651 BEST EPOCH: 19 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.02, 'net.3.weight': 0.01, 'net.7.weight': 0.04}
+FP32:
+True Positives: 16 
+False Positives: 3 
+False Negatives: 20
+
+P: 0.8421052631578947 
+R: 0.4444444444444444 
+F1: 0.5818181818181818 
+
+INT8:
+True Positives: 16 
+False Positives: 3 
+False Negatives: 20
+
+P: 0.8421052631578947 
+R: 0.4444444444444444 
+F1: 0.5818181818181818 
+
+ ---------- Seed 2 ---------- 
+M-6 Best MSE: 2.3737636638543336e-06 BEST EPOCH: 34 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+M-1 Best MSE: 0.08847994357347488 BEST EPOCH: 28 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.02, 'net.3.weight': 0.01, 'net.7.weight': 0.03}
+M-2 Best MSE: 0.02319241128861904 BEST EPOCH: 5 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+S-2 Best MSE: 8.146265827235766e-06 BEST EPOCH: 33 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+P-10 Best MSE: 3.2562693377258256e-06 BEST EPOCH: 33 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.0}
+T-4 Best MSE: 0.058215975761413574 BEST EPOCH: 8 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.02}
+T-5 Best MSE: 1.0279615025865496e-06 BEST EPOCH: 34 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.0}
+F-7 Best MSE: 0.26768743991851807 BEST EPOCH: 29 FP32 1 1 2 INT8 1 1 2 ZEROS {'net.0.weight': 0.02, 'net.3.weight': 0.01, 'net.7.weight': 0.04}
+M-3 Best MSE: 0.006893109530210495 BEST EPOCH: 4 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+M-4 Best MSE: 0.011950151063501835 BEST EPOCH: 2 FP32 1 1 0 INT8 1 1 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+M-5 Best MSE: 0.05784878134727478 BEST EPOCH: 8 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.02}
+P-15 Best MSE: 1.9268574760644697e-05 BEST EPOCH: 12 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+C-1 Best MSE: 0.005857817828655243 BEST EPOCH: 7 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+C-2 Best MSE: 1.2881302609457634e-05 BEST EPOCH: 34 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+T-12 Best MSE: 0.00154094526078552 BEST EPOCH: 10 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+T-13 Best MSE: 0.000355169438989833 BEST EPOCH: 7 FP32 0 0 2 INT8 0 0 2 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+F-4 Best MSE: 0.006468040402978659 BEST EPOCH: 2 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+F-5 Best MSE: 0.005260619334876537 BEST EPOCH: 4 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+D-14 Best MSE: 1.5257388668032945e-06 BEST EPOCH: 33 FP32 0 0 2 INT8 0 0 2 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.0}
+T-9 Best MSE: 4.5130684156902134e-05 BEST EPOCH: 15 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+P-14 Best MSE: 2.452708827149763e-07 BEST EPOCH: 32 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.0}
+T-8 Best MSE: 8.735690062167123e-05 BEST EPOCH: 8 FP32 2 0 0 INT8 2 0 0 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+P-11 Best MSE: 0.0021098891738802195 BEST EPOCH: 11 FP32 1 0 1 INT8 1 0 1 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.0, 'net.7.weight': 0.01}
+D-15 Best MSE: 0.3244851231575012 BEST EPOCH: 34 FP32 0 0 1 INT8 0 0 1 ZEROS {'net.0.weight': 0.02, 'net.3.weight': 0.02, 'net.7.weight': 0.02}
+D-16 Best MSE: 8.385169348912314e-05 BEST EPOCH: 3 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.0, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+M-7 Best MSE: 2.9911969249951653e-05 BEST EPOCH: 3 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.01, 'net.3.weight': 0.01, 'net.7.weight': 0.01}
+F-8 Best MSE: 0.11648567020893097 BEST EPOCH: 21 FP32 1 0 0 INT8 1 0 0 ZEROS {'net.0.weight': 0.02, 'net.3.weight': 0.01, 'net.7.weight': 0.03}
+FP32:
+True Positives: 17 
+False Positives: 2 
+False Negatives: 19
+
+P: 0.8947368421052632 
+R: 0.4722222222222222 
+F1: 0.6181818181818182 
+
+INT8:
+True Positives: 17 
+False Positives: 2 
+False Negatives: 19
+
+P: 0.8947368421052632 
+R: 0.4722222222222222 
+F1: 0.6181818181818182 
+

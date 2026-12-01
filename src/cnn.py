@@ -3,6 +3,7 @@ import pandas as pd
 import torch
 import copy
 import ast
+import csv, os, datetime
 from torch import nn
 from linear_ar import split_train, scoring_helper_P_R_F1
 from windows import make_windows
@@ -14,23 +15,44 @@ from mem_use import mem_check_CNN
 # This file handles only the CNN model
 
 class CNN(nn.Module):
-    def __init__(self):
+    def __init__(self, k = 5):
         super().__init__()
-        self.net = nn.Sequential(
+        # self.net = nn.Sequential(
+        #     # Layer 1
+        #     nn.Conv1d(55, 16, kernel_size = 5),
+        #     nn.ReLU(),
+        #     nn.MaxPool1d(2),
+
+        #     # Layer 2
+        #     nn.Conv1d(16, 16, kernel_size = 5),
+        #     nn.ReLU(),
+        #     nn.MaxPool1d(2),
+
+        #     # Flatten & Linear Model
+        #     nn.Flatten(),
+        #     nn.Linear(944, 1)
+        # )
+
+        layers = [
             # Layer 1
-            nn.Conv1d(55, 16, kernel_size = 5),
+            nn.Conv1d(55, 16, kernel_size = k),
             nn.ReLU(),
             nn.MaxPool1d(2),
 
             # Layer 2
-            nn.Conv1d(16, 16, kernel_size = 5),
+            nn.Conv1d(16, 16, kernel_size = k),
             nn.ReLU(),
             nn.MaxPool1d(2),
 
             # Flatten & Linear Model
             nn.Flatten(),
-            nn.Linear(944, 1)
-        )
+        ]
+
+        # dummy pass to measure the size when flattened (944 only for k=5)
+        with torch.no_grad():
+            n_flat = nn.Sequential(*layers)(torch.zeros(1, 55, 250)).shape[1]
+
+        self.net = nn.Sequential(*layers, nn.Linear(n_flat, 1))
 
 
     def forward(self, x):    # x : (N, cols = 55, prev_steps = 250)
@@ -57,7 +79,7 @@ def load_3D_channel(chan_id):
 
     return train_set, test_set, train_truths, test_truths
 
-def train_CNN(fit_feats, fit_truths, val_feats, val_truths, seed):
+def train_CNN(fit_feats, fit_truths, val_feats, val_truths, seed, k = 5):
     torch.manual_seed(seed) # fixed seed
 
     # Create the tensors for each set, the fit and val sets
@@ -75,7 +97,7 @@ def train_CNN(fit_feats, fit_truths, val_feats, val_truths, seed):
     loader = DataLoader(TensorDataset(fit_feats_tensor, fit_truths_tensor), batch_size = 64, shuffle = True)
 
     # Build model
-    model = CNN()
+    model = CNN(k)
 
     # Set up loss function and gradient calculation
     loss_fn = nn.MSELoss()       # MSE loss
@@ -133,7 +155,7 @@ def predict_and_score(model, te_feats, te_truths, chan_id, labels, run_id):
     return tp, fp, fn
 
 
-def single_channel_run(chan_id, msl, seed):
+def single_channel_run(chan_id, msl, seed, k = 5):
 
     row = msl[msl["chan_id"] == chan_id].iloc[0]        # Curr channels row in the anomaly table
     labels = ast.literal_eval(row["anomaly_sequences"]) # NASA's labeled real anomalies
@@ -147,8 +169,11 @@ def single_channel_run(chan_id, msl, seed):
     target = tr_truths[:, 0] - last_tr
     fit_feats, fit_truths, val_feats, val_truths = split_train(tr_feats, target)
 
+    # persistence on the delta target to rpedict a change of 0
+    pers_val = np.mean(val_truths**2)
+
     # Call the training loop
-    model, best_val, best_epoch = train_CNN(fit_feats, fit_truths, val_feats, val_truths, seed)
+    model, best_val, best_epoch = train_CNN(fit_feats, fit_truths, val_feats, val_truths, seed, k)
 
     # Deep copy of model for INT8 weight precision
     quantized_model = copy.deepcopy(model)
@@ -163,8 +188,8 @@ def single_channel_run(chan_id, msl, seed):
                 weight.copy_(torch.from_numpy(dequantize(int8_weight, scale)))
 
     # Setup run IDs
-    run_id_nonqt = f"cnn_delta_seed_{seed}_final"
-    run_id_quant = f"cnn_delta_seed_{seed}_final_int8"
+    run_id_nonqt = f"cnnk{k}_delta_seed_{seed}_final"
+    run_id_quant = f"cnnk{k}_delta_seed_{seed}_final_int8"
 
     # Get detection stats for the seed on the FP32 and INT* precisions & output results
     tp, fp, fn    = predict_and_score(model, te_feats, te_truths, chan_id, labels, run_id_nonqt)
@@ -179,71 +204,109 @@ def single_channel_run(chan_id, msl, seed):
         "ZEROS", {k: round(float(v), 2) for k, v in frac_ws_quant_0.items()}
     )
 
-    return tp, fp, fn, tpq, fpq, fnq, best_val
+    return tp, fp, fn, tpq, fpq, fnq, best_val, pers_val
 
 def persistence_score(te_feats, te_truths, chan_id, labels):
-    predicted = te_feats[:, -1, 0]                      # no model: copy the last value
+    predicted = te_feats[:, -1, 0]                      # no model: just copy the last value
     config, chan = build_errors_inputs(predicted, te_truths, chan_id)
     detected = run_channel(config, chan, "persistence")
     return score(detected, labels)
 
+def log_run(row, path = "results/experiments.csv"):
+    new = not os.path.exists(path)
+    with open(path, "a", newline = "") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(["date", "model", "setting", "value", "median_val_ratio", "tp", "fp", "fn", "notes"])
+        w.writerow(row)
+
+def k_sweep(channels, msl, ks = (3, 5, 9), seed = 0):
+    for k in ks:
+        ratios, tot_tp, tot_fp, tot_fn = [], 0, 0, 0
+        for chan_id in channels:
+            tp, fp, fn, _, _, _, val, pers_val = single_channel_run(chan_id, msl, seed, k)
+            tot_tp += tp; tot_fp += fp; tot_fn += fn
+            if pers_val > 0:                  # skip the 9 flat-validation channel s
+                ratios.append(val / pers_val)
+
+        med = float(np.median(ratios))
+        print(f"k={k}: median ratio {med:.4f} over {len(ratios)} channels | TP {tot_tp} FP {tot_fp} FN {tot_fn}")
+        log_run([datetime.date.today(), "cnn_delta", "k", k, round(med, 4),
+                 tot_tp, tot_fp, tot_fn, f"seed {seed}, select by median val ratio"])
+
 
 def main():
-     # get the channel IDs all into one list
+    RUN_PERSIST     = False
+    RUN_SWEEP       = False
+    RUN_SEEDS       = True
+    K               = 3        # 3 was found to be best on val MSE retio to persistence (k sweep)
+    
+    # get the channel IDs all into one list
     anoms_csv = pd.read_csv("data/labeled_anomalies.csv")
     msl = anoms_csv[anoms_csv["spacecraft"] == "MSL"]
     channels = msl["chan_id"].tolist()
 
     # Verify memory usage should drop to 1/4 of original
-    fp32_b, int8_b = mem_check_CNN(CNN())
+    fp32_b, int8_b = mem_check_CNN(CNN(K))
     print("Memory FP32:", fp32_b, "B | INT8:", int8_b, "B | ratio:", round(fp32_b / int8_b, 2))
 
-    # Persistence baseline: no model, predict the last value
-    p_tp, p_fp, p_fn = 0, 0, 0
-    for chan_id in channels:
-        row = msl[msl["chan_id"] == chan_id].iloc[0]
-        labels = ast.literal_eval(row["anomaly_sequences"])
-        tr_feats, te_feats, tr_truths, te_truths = load_3D_channel(chan_id)
-
-        tp, fp, fn = persistence_score(te_feats, te_truths, chan_id, labels)
-        print(chan_id, "PERSISTENCE", tp, fp, fn)
-        p_tp += tp
-        p_fp += fp
-        p_fn += fn
-
-    print("PERSISTENCE:")
-    scoring_helper_P_R_F1(p_tp, p_fp, p_fn)
-
-    # Full 27 channel run
-    seeds = [0, 1, 2]
-    for seed in seeds:
-        print(f" ---------- Seed {seed} ---------- ")
-        # keep a running total of true positives, false negatives & false positives for reg and quant
-        tot_tp = 0
-        tot_fn = 0
-        tot_fp = 0
-
-        totq_tp = 0
-        totq_fn = 0
-        totq_fp = 0
-
+    if RUN_PERSIST:
+        # Persistence baseline: no model, predict the last value
+        p_tp, p_fp, p_fn = 0, 0, 0
         for chan_id in channels:
+            row = msl[msl["chan_id"] == chan_id].iloc[0]
+            labels = ast.literal_eval(row["anomaly_sequences"])
+            tr_feats, te_feats, tr_truths, te_truths = load_3D_channel(chan_id)
 
-            # Scoring run for all 27 channels without quantization
-            tp, fp, fn, tpq, fpq, fnq, val = single_channel_run(chan_id, msl, seed)
-            tot_tp += tp
-            tot_fp += fp
-            tot_fn += fn
+            tp, fp, fn = persistence_score(te_feats, te_truths, chan_id, labels)
+            print(chan_id, "PERSISTENCE", tp, fp, fn)
+            p_tp += tp
+            p_fp += fp
+            p_fn += fn
 
-            totq_tp += tpq
-            totq_fn += fnq
-            totq_fp += fpq
+        print("PERSISTENCE:")
+        scoring_helper_P_R_F1(p_tp, p_fp, p_fn)
 
-        print("FP32:")
-        scoring_helper_P_R_F1(tot_tp, tot_fp, tot_fn)
+    
+    if RUN_SWEEP:
+        # run the multiple k val run
+        k_sweep(channels, msl)
 
-        print("INT8:")
-        scoring_helper_P_R_F1(totq_tp, totq_fp, totq_fn)
+
+    if RUN_SEEDS:
+        # Full 27 channel run
+        seeds = [0, 1, 2]
+        for seed in seeds:
+            print(f" ---------- Seed {seed} ---------- ")
+            # keep a running total of true positives, false negatives & false positives for reg and quant
+            tot_tp = 0
+            tot_fn = 0
+            tot_fp = 0
+
+            totq_tp = 0
+            totq_fn = 0
+            totq_fp = 0
+
+            for chan_id in channels:
+
+                # Scoring run for all 27 channels without quantization
+                tp, fp, fn, tpq, fpq, fnq, val, _ = single_channel_run(chan_id, msl, seed, K)
+                tot_tp += tp
+                tot_fp += fp
+                tot_fn += fn
+
+                totq_tp += tpq
+                totq_fn += fnq
+                totq_fp += fpq
+
+            print("FP32:")
+            scoring_helper_P_R_F1(tot_tp, tot_fp, tot_fn)
+
+            print("INT8:")
+            scoring_helper_P_R_F1(totq_tp, totq_fp, totq_fn)
+
+            log_run([datetime.date.today(), "cnn_delta", f"k{K}_seed", seed, "", tot_tp, tot_fp, tot_fn, "fp32"])
+            log_run([datetime.date.today(), "cnn_delta", f"k{K}_seed", seed, "", totq_tp, totq_fp, totq_fn, "int8"])
 
 
 if __name__ == "__main__":
